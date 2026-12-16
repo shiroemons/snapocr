@@ -126,6 +126,53 @@ struct EncryptedHistoryTests {
         }
     }
 
+    @Test func trimmingAndDeletingEncryptedRecordsSurviveReopening() throws {
+        try withStore { url in
+            do {
+                let history = try HistoryService(modelContainer: open(url)) { _ in key }
+                for index in 1...8 {
+                    history.addRecord(
+                        text: "履歴 \(index)", languages: ["ja"],
+                        timestamp: Date(timeIntervalSince1970: Double(index)), maxCount: 6
+                    )
+                }
+                let selected = history.fetchAll().filter { ["履歴 3", "履歴 6"].contains($0.text) }
+                history.delete(ids: Set(selected.map(\.persistentModelID)))
+            }
+            do {
+                let reopened = try HistoryService(modelContainer: open(url)) { _ in key }
+                #expect(reopened.fetchAll().map(\.text) == ["履歴 8", "履歴 7", "履歴 5", "履歴 4"])
+                #expect(reopened.recentRecords.count == 4)
+                reopened.deleteAll()
+            }
+            let cleared = try HistoryService(modelContainer: open(url)) { _ in key }
+            #expect(cleared.recordCount() == 0)
+            #expect(cleared.recentRecords.isEmpty)
+        }
+    }
+
+    @Test func incompleteRecordDoesNotOverwriteEncryptedHistory() throws {
+        try withStore { url in
+            let container = try open(url)
+            let history = try HistoryService(modelContainer: container) { _ in key }
+            history.addRecord(text: "保存済み", languages: ["ja"])
+            let context = ModelContext(container)
+            let incomplete = CaptureRecord(text: "未暗号化")
+            context.insert(incomplete)
+            try context.save()
+            #expect(throws: CocoaError.self) {
+                try HistoryService(modelContainer: container) { _ in key }
+            }
+            let records = try ModelContext(container).fetch(FetchDescriptor<CaptureRecord>())
+            #expect(records.count == 2)
+            #expect(records.filter { $0.ciphertext == nil }.count == 1)
+            context.delete(incomplete)
+            try context.save()
+            let recovered = try HistoryService(modelContainer: open(url)) { _ in key }
+            #expect(recovered.fetchAll().map(\.text) == ["保存済み"])
+        }
+    }
+
     @Test func missingOrWrongKeyCannotReplaceEncryptedHistory() throws {
         try withStore { url in
             let container = try open(url)
