@@ -35,7 +35,6 @@ struct PermissionWarningBanner: View {
                     comment: "Permission warning description"
                 ))
                     .font(.caption2)
-                    .foregroundStyle(Color.supportingText)
                     .fixedSize(horizontal: false, vertical: true)
             }
 

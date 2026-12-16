@@ -13,6 +13,7 @@ import SwiftUI
 struct MenuBarPanelView: View {
     static let panelWidth: CGFloat = 320
 
+    @Environment(\.colorScheme) private var scheme
     let permissionService: PermissionService
     let settingsService: SettingsService
     let historyService: HistoryService?
@@ -38,7 +39,6 @@ struct MenuBarPanelView: View {
     }
 
     var body: some View {
-        let material = preferences.resolve(settingsService)
         VStack(spacing: 0) {
             if !permissionService.isScreenCapturePermitted {
                 PermissionWarningBanner(settingsService: settingsService, onOpenSettings: openPermissions)
@@ -73,8 +73,9 @@ struct MenuBarPanelView: View {
             )
         }
         .frame(width: Self.panelWidth)
-        .environment(\.controlMaterial, material)
-        .background { PanelBackground(material: material).clipShape(.rect(cornerRadius: 12)) }
+        .foregroundStyle(scheme == .dark ? Color.white : .black)
+        // NSMenu の上下の余白と背景をつなげるため、項目全体に独自の下地を描かない。
+        .environment(\.controlMaterial, preferences.resolve(settingsService))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(
             Text(

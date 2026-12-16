@@ -316,10 +316,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 // MARK: - NSMenuDelegate
 
 extension AppDelegate: NSMenuDelegate {
-    func menuWillOpen(_ menu: NSMenu) {
+    // メニューの高さが確定する前に、権限バナーの有無を反映する。
+    func menuNeedsUpdate(_ menu: NSMenu) {
         permissionService.checkPermission()
 
         if let panelItem = menu.items.first, let hostingView = panelItem.view {
+            hostingView.layoutSubtreeIfNeeded()
             fitPanelToContent(hostingView)
             panelItem.view = hostingView
         }

@@ -60,7 +60,7 @@ Settings remembers the last pane you opened. Use the toolbar to switch panes. Th
 
 **Settings → General → Use Liquid Glass** controls the appearance of all SnapOCR views. Settings, OCR History and setup share a translucent background that extends behind the title bar. The menu's capture button, setup's primary buttons and the history search and selection bars use Liquid Glass. Settings forms keep their standard macOS controls.
 
-The menu panel and toasts use a tinted background. During region selection, only the cursor's coordinate and size labels get a translucent backing. The selected area stays clear. macOS and Sparkle manage their own dialogs and windows.
+macOS draws the menu background and rounded corners in both modes. The switch changes the capture button and the background of toasts. During region selection, only the cursor's coordinate and size labels get a translucent backing. The selected area stays clear. macOS and Sparkle manage their own dialogs and windows.
 
 Liquid Glass is on by default. Changes take effect immediately and persist across launches. Turn it off to hide content behind SnapOCR windows. With **Reduce Transparency** or **Increase Contrast** enabled in macOS, SnapOCR uses opaque backgrounds while keeping your preference.
 

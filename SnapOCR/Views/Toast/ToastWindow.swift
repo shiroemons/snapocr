@@ -53,7 +53,7 @@ struct ToastContentView: View {
         .frame(width: Constants.windowWidth)
         .frame(maxHeight: Constants.maxWindowHeight)
         .background {
-            PanelBackground(material: preferences.resolve(settings))
+            ToastBackground(material: preferences.resolve(settings))
                 .clipShape(.rect(cornerRadius: 12))
         }
     }
