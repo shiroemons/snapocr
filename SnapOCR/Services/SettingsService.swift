@@ -33,6 +33,13 @@ enum AppLanguage: String, CaseIterable, Identifiable {
 
     var id: Self { self }
 
+    func resolvedCode(preferred: String?) -> String {
+        switch self {
+        case .system: preferred?.hasPrefix("ja") == true ? "ja" : "en"
+        case .japanese, .english: rawValue
+        }
+    }
+
     /// `.system` is localized; language names use their native form.
     func displayName(bundle: Bundle) -> String {
         switch self {
@@ -86,23 +93,15 @@ final class SettingsService {
     var locale: Locale { Locale(identifier: resolvedLanguageCode) }
 
     private var resolvedLanguageCode: String {
-        switch appLanguage {
-        case .system:
-            let preferred = Locale.preferredLanguages.first ?? "en"
-            return preferred.hasPrefix("ja") ? "ja" : "en"
-        case .japanese:
-            return "ja"
-        case .english:
-            return "en"
-        }
+        appLanguage.resolvedCode(preferred: Locale.preferredLanguages.first)
     }
 
-    private func resolveLocalizationBundle() -> Bundle {
-        if let path = Bundle.main.path(forResource: resolvedLanguageCode, ofType: "lproj"),
+    func resolveLocalizationBundle(in resources: Bundle = .main) -> Bundle {
+        if let path = resources.path(forResource: resolvedLanguageCode, ofType: "lproj"),
            let bundle = Bundle(path: path) {
             return bundle
         }
-        return Bundle.main
+        return resources
     }
 
     var hotkeyKeyCode: UInt32 = SettingsService.defaultHotkeyKeyCode {
