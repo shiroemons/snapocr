@@ -504,7 +504,7 @@ Sparkle を更新するときは、`Package.resolved` と `release.yml` の `SPA
 
 メニューバーアイコンをクリックすると、NSMenu + NSHostingView によるリッチなパネルを表示する。NSPopover ではなく NSMenu ベースを採用し、クリック即表示・外側クリックで自動消去のネイティブな挙動を実現する（参考: CleanShot X, Paste, BetterDisplay 等のモダンアプリ）。
 
-「Liquid Glass を使う」がオンのとき、独自パネルは半透明の背景、キャプチャボタンはガラス素材を使用する。メニューの枠や表示位置は macOS に任せる。完了とエラーのトーストにも同じ背景を使う。
+「Liquid Glass を使う」がオンのとき、キャプチャボタンはガラス素材を使用する。メニューの背景、角丸、表示位置は常に macOS に任せ、上下に余白の色が帯状に残らないようにする。完了とエラーのトーストはオンで半透明、オフで不透明な背景を使う。
 
 **アイコン:** SF Symbols の `text.viewfinder`（または専用アイコン）を template image として設定。ライト/ダークモード自動対応。
 
