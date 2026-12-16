@@ -20,6 +20,26 @@ struct HotkeyRecorderTests {
         ))
     }
 
+    @Test func localMonitorStopsWhenWindowLosesFocus() throws {
+        let recorder = HotkeyRecorder(settingsService: settings)
+        let host = NSHostingView(rootView: HotkeyRecorderView(recorder: recorder))
+        let window = NSWindow(contentRect: .zero, styleMask: .titled, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer {
+            recorder.stopRecording()
+            window.close()
+        }
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        recorder.toggleRecording()
+        NSApp.sendEvent(try event(kVK_Control, flags: .control, type: .flagsChanged))
+        #expect(recorder.pendingModifiers == UInt32(controlKey))
+        NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: window)
+        #expect(!settings.isRecordingHotkey)
+        #expect(recorder.pendingModifiers == 0)
+        #expect(settings.hotkeyKeyCode == SettingsService.defaultHotkeyKeyCode)
+    }
+
     @Test func invalidInputKeepsRecordingUntilValidShortcutIsEntered() throws {
         let recorder = HotkeyRecorder(settingsService: settings)
         defer { recorder.stopRecording() }
