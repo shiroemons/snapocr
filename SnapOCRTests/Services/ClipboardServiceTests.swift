@@ -10,7 +10,10 @@ struct ClipboardServiceTests {
         defer { pasteboard.releaseGlobally() }
         let service = ClipboardService(pasteboard: pasteboard)
         #expect(service.copy("A", clearAfter: .milliseconds(10)))
-        await waitUntil("期限付きコピーの消去") { pasteboard.string(forType: .string) == nil }
+        // 並列テストでは、消去タイマーの開始と期限後の処理がどちらもメインアクターを待つ。
+        await waitUntil("期限付きコピーの消去", timeout: .seconds(15)) {
+            pasteboard.string(forType: .string) == nil
+        }
         #expect(service.copy("B", clearAfter: .milliseconds(10)))
         #expect(service.copy("B"))
         try await Task.sleep(for: .milliseconds(50))
