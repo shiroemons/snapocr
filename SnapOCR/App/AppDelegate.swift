@@ -97,7 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func reportHistoryStoreFailureIfNeeded() {
         guard !isHistoryPersistent else { return }
-        NotificationService().notifyFailure(message: String(
+        ToastWindow.shared.showError(message: String(
             localized: "History could not be loaded. New captures will be lost when you quit.",
             bundle: settingsService.localizationBundle,
             comment: "Error message when the history store cannot be opened"
