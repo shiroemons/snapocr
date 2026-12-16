@@ -22,9 +22,11 @@ struct GeneralSettingsView: View {
                 comment: "Permissions section header in General settings"
             )) {
                 HStack {
-                    Image(systemName: permissionService.isScreenCapturePermitted
-                          ? "checkmark.circle.fill"
-                          : "exclamationmark.triangle.fill")
+                    Image(
+                        systemName: permissionService.isScreenCapturePermitted
+                            ? "checkmark.circle.fill"
+                            : "exclamationmark.triangle.fill"
+                    )
                         .foregroundStyle(permissionService.isScreenCapturePermitted ? .green : .orange)
                         .accessibilityHidden(true)
                     Text(
