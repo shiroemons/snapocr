@@ -63,7 +63,7 @@ struct HistoryListView: View {
             if records.isEmpty {
                 emptyState
             } else {
-                recordsList(records: records)
+                rows(for: records)
             }
         }
         .confirmationDialog(
@@ -192,54 +192,65 @@ extension HistoryListView {
 // MARK: - Records List
 
 extension HistoryListView {
-    private func recordsList(records: [CaptureRecord]) -> some View {
+    func rows(for records: [CaptureRecord]) -> HistoryRows {
+        HistoryRows(
+            records: records, selection: selection, settingsService: settingsService,
+            historyService: historyService, copyFeedback: copyFeedback
+        )
+    }
+
+    func deleteAll() {
+        historyService.deleteAll()
+        selection.deselect(selection.selectedIDs)
+    }
+}
+
+/// 一覧の行番号と一括操作の対象は、同じ検索結果から決める。
+@MainActor
+struct HistoryRows: View {
+    let records: [CaptureRecord]
+    let selection: HistorySelection
+    let settingsService: SettingsService
+    let historyService: HistoryService
+    let copyFeedback: CopyFeedback
+
+    private var bundle: Bundle { settingsService.localizationBundle }
+    private var visibleIDs: Set<PersistentIdentifier> { Set(records.map(\.persistentModelID)) }
+
+    var body: some View {
         VStack(spacing: 0) {
             List {
                 ForEach(records) { record in
-                    let recordID = record.persistentModelID
-                    HistoryRowView(
-                        record: record,
-                        settingsService: settingsService,
-                        isCopied: copyFeedback.copiedRecordID == recordID,
-                        isEditing: isEditing,
-                        isSelected: selection.selectedIDs.contains(recordID),
-                        onCopy: { activate(record) },
-                        onDelete: { delete(record) }
-                    )
-                    .contextMenu {
-                        Button(String(localized: "Copy", bundle: bundle, comment: "Context menu copy")) {
-                            copyFeedback.copy(record, bundle: bundle)
-                        }
+                    let row = row(for: record)
+                    row.contextMenu {
+                        Button(
+                            String(localized: "Copy", bundle: bundle, comment: "Context menu copy"),
+                            action: copyFeedback.copyAction(for: record, bundle: bundle)
+                        )
                         Divider()
                         Button(
                             String(localized: "Delete", bundle: bundle, comment: "Context menu delete"),
-                            role: .destructive
-                        ) {
-                            delete(record)
-                        }
+                            role: .destructive,
+                            action: row.onDelete
+                        )
                     }
                 }
-                .onDelete { offsets in
-                    delete(offsets, in: records)
-                }
+                .onDelete(perform: delete)
             }
             .listStyle(.inset)
 
-            if isEditing {
-                editingToolbar(records: records)
+            if selection.isEditing {
+                editingToolbar
             }
         }
     }
 
-    private func editingToolbar(records: [CaptureRecord]) -> some View {
-        let visibleIDs = Set(records.map(\.persistentModelID))
+    private var editingToolbar: some View {
         let visibleSelection = selection.visibleSelection(in: visibleIDs)
         let isAllSelected = visibleSelection.count == records.count
 
         return HStack {
-            Button(role: .destructive) {
-                deleteSelected(visibleSelection)
-            } label: {
+            Button(role: .destructive, action: deleteSelected) {
                 Text(
                     String(
                         localized: "Delete \(visibleSelection.count) Selected",
@@ -259,7 +270,7 @@ extension HistoryListView {
 
             Spacer()
 
-            selectAllButton(visibleIDs: visibleIDs, isAllSelected: isAllSelected)
+            selectAllButton(isAllSelected: isAllSelected)
 
             Button(role: .destructive, action: selection.requestDeleteAll) {
                 Text(String(localized: "Delete All", bundle: bundle, comment: "Delete all history button"))
@@ -271,10 +282,8 @@ extension HistoryListView {
         .background(.bar)
     }
 
-    private func selectAllButton(visibleIDs: Set<PersistentIdentifier>, isAllSelected: Bool) -> some View {
-        Button {
-            selection.toggle(visibleIDs)
-        } label: {
+    private func selectAllButton(isAllSelected: Bool) -> some View {
+        Button(action: toggleAll) {
             if isAllSelected {
                 Text(String(localized: "Deselect All", bundle: bundle, comment: "Deselect all items button"))
             } else {
@@ -299,32 +308,43 @@ extension HistoryListView {
 
 // MARK: - Actions
 
-extension HistoryListView {
-    func activate(_ record: CaptureRecord) {
-        if isEditing {
-            selection.toggle([record.persistentModelID])
-        } else {
-            copyFeedback.copy(record, bundle: bundle)
-        }
-    }
-
-    func delete(_ record: CaptureRecord) {
+extension HistoryRows {
+    func row(for record: CaptureRecord) -> HistoryRowView {
         let id = record.persistentModelID
-        historyService.delete(record)
-        selection.deselect([id])
+        return HistoryRowView(
+            record: record,
+            settingsService: settingsService,
+            isCopied: copyFeedback.copiedRecordID == id,
+            isEditing: selection.isEditing,
+            isSelected: selection.selectedIDs.contains(id),
+            onCopy: {
+                if selection.isEditing {
+                    selection.toggle([id])
+                } else {
+                    copyFeedback.copy(record, bundle: bundle)
+                }
+            },
+            onDelete: {
+                historyService.delete(record)
+                selection.deselect([id])
+            }
+        )
     }
 
-    func delete(_ offsets: IndexSet, in records: [CaptureRecord]) {
-        deleteSelected(Set(offsets.map { records[$0].persistentModelID }))
+    func toggleAll() {
+        selection.toggle(visibleIDs)
     }
 
-    func deleteSelected(_ ids: Set<PersistentIdentifier>) {
+    func delete(_ offsets: IndexSet) {
+        deleteIDs(Set(offsets.map { records[$0].persistentModelID }))
+    }
+
+    func deleteSelected() {
+        deleteIDs(selection.visibleSelection(in: visibleIDs))
+    }
+
+    private func deleteIDs(_ ids: Set<PersistentIdentifier>) {
         historyService.delete(ids: ids)
         selection.deselect(ids)
-    }
-
-    func deleteAll() {
-        historyService.deleteAll()
-        selection.deselect(selection.selectedIDs)
     }
 }

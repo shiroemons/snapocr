@@ -22,6 +22,10 @@ final class CopyFeedback {
         self.clipboardService = clipboardService
     }
 
+    func copyAction(for record: CaptureRecord, bundle: Bundle) -> () -> Void {
+        { self.copy(record, bundle: bundle) }
+    }
+
     func copy(_ record: CaptureRecord, bundle: Bundle) {
         guard clipboardService.copy(record.text) else { return }
         let announcement = String(
