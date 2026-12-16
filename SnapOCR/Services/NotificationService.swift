@@ -7,6 +7,14 @@ import AppKit
 import os
 @preconcurrency import UserNotifications
 
+protocol NotificationDelivering: AnyObject {
+    var delegate: (any UNUserNotificationCenterDelegate)? { get set }
+    func requestAuthorization(options: UNAuthorizationOptions) async throws -> Bool
+    func add(_ request: UNNotificationRequest) async throws
+}
+
+extension UNUserNotificationCenter: NotificationDelivering {}
+
 /// 範囲選択でアプリが前面になっているので、デリゲートがないと通知のバナーが表示されない。
 private final class ForegroundNotificationPresenter: NSObject, UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(
@@ -28,7 +36,7 @@ struct NotificationService: NotificationServiceProtocol {
     /// `UNUserNotificationCenter.delegate` は弱参照なので、ここで保持する。
     private static let foregroundPresenter = ForegroundNotificationPresenter()
     var toast: ToastWindow = .shared
-    var deliver: @MainActor (UNNotificationRequest) -> Void = Self.sendNotification
+    var center: any NotificationDelivering = UNUserNotificationCenter.current()
     var sound: @MainActor (String) -> Void = Self.playSound
 
     // MARK: - Notify
@@ -40,7 +48,8 @@ struct NotificationService: NotificationServiceProtocol {
                 previewEnabled: settings.isNotificationPreviewEnabled,
                 bundle: settings.localizationBundle
             )
-            deliver(Self.makeRequest(body: body, bundle: settings.localizationBundle))
+            let request = Self.makeRequest(body: body, bundle: settings.localizationBundle)
+            Task { await sendNotification(request) }
         }
         if settings.isCompletionSoundEnabled {
             sound(settings.completionSoundName)
@@ -82,20 +91,14 @@ struct NotificationService: NotificationServiceProtocol {
         return UNNotificationRequest(identifier: requestID, content: content, trigger: nil)
     }
 
-    private static func sendNotification(_ request: UNNotificationRequest) {
-        let center = UNUserNotificationCenter.current()
-        center.delegate = foregroundPresenter
+    private func sendNotification(_ request: UNNotificationRequest) async {
+        center.delegate = Self.foregroundPresenter
         // 許可の要求は、通知が初めて必要になるときまで遅らせる（既に判断済みならダイアログは出ない）
-        center.requestAuthorization(options: [.alert]) { granted, error in
-            if let error {
-                logger.error("Notification authorization failed: \(error.localizedDescription)")
-            }
-            guard granted else { return }
-            center.add(request) { error in
-                if let error {
-                    logger.error("Failed to add notification: \(error.localizedDescription)")
-                }
-            }
+        do {
+            guard try await center.requestAuthorization(options: [.alert]) else { return }
+            try await center.add(request)
+        } catch {
+            Self.logger.error("Notification delivery failed: \(error.localizedDescription, privacy: .private)")
         }
     }
 
