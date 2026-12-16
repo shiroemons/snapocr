@@ -50,7 +50,7 @@ final class LoginItemService {
             Self.logger.info("Login item enabled: \(enabled, privacy: .public)")
             return true
         } catch {
-            Self.logger.error("Failed to update login item: \(error.localizedDescription, privacy: .public)")
+            Self.logger.error("Failed to update login item: \(error.localizedDescription)")
             return false
         }
     }

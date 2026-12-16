@@ -88,7 +88,7 @@ final class MockNotificationService: NotificationServiceProtocol {
     private(set) var lastNotifiedText: String?
     private(set) var failureMessages: [String] = []
 
-    func notifySuccess(text: String, settings: SettingsService) {
+    func notifySuccess(text: String, settings _: SettingsService) {
         notifySuccessCallCount += 1
         lastNotifiedText = text
     }
