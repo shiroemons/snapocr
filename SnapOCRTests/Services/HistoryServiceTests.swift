@@ -15,7 +15,6 @@ private final class FallibleHistoryContext: HistoryContext {
     private let context: ModelContext
     var failReads = false
     var failWrites = false
-    var hasChanges: Bool { context.hasChanges }
 
     init(_ container: ModelContainer) {
         context = ModelContext(container)
