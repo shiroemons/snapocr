@@ -17,7 +17,7 @@ SnapOCR is a lightweight macOS menu bar app that captures any text on your scree
 
 - **Global Hotkey** — Press `⌃⇧O` from anywhere to start capturing
 - **Rectangle Selection** — Select any region on screen, just like a screenshot
-- **Instant OCR** — Powered by Apple VisionKit (ImageAnalyzer), runs entirely on-device
+- **On-device OCR** — SnapOCR uses Apple VisionKit and retries with Vision only when the result is empty or contains only whitespace.
 - **Vertical Text Support** — Handles Japanese vertical writing (縦書き) natively
 - **Clipboard Copy** — Recognized text is copied to clipboard automatically
 - **Capture History** — Search, re-copy and delete OCR results. History is on by default and keeps the latest 100 entries
@@ -68,7 +68,7 @@ The following protections are optional.
 | Language | Swift 6 (language mode 6.0, Swift 6.4 toolchain in Xcode 27) |
 | Architecture | MVVM + Service layer |
 | UI | SwiftUI + NSMenu/NSHostingView hybrid (deployment target macOS 26.0) |
-| OCR | Apple VisionKit (ImageAnalyzer) |
+| OCR | Apple VisionKit (`ImageAnalyzer`) and Vision (`RecognizeTextRequest`) |
 | Screen Capture | ScreenCaptureKit |
 | Global Hotkey | Carbon API (RegisterEventHotKey) |
 | Data | SwiftData |
@@ -107,7 +107,7 @@ xcrun xccov view --report --only-targets "$results"
 bash scripts/check-coverage.sh "$results"
 ```
 
-CI requires every executable line of `SnapOCR.app` to run. The coverage check uses `jq` to compare exact line counts from `xccov` and lists files with missed lines. The tests run VisionKit on generated text, migrate a temporary SQLite store and simulate selection events. The ScreenCaptureKit test captures only its own temporary window and requires a graphical session. Capturing other apps and installing signed updates require separate validation.
+CI requires every executable line of `SnapOCR.app` to run. The coverage check uses `jq` to compare exact line counts from `xccov` and lists files with missed lines. The tests run VisionKit and the Vision retry on generated images, migrate a temporary SQLite store and simulate selection events. The ScreenCaptureKit test captures only its own temporary window and requires a graphical session. Capturing other apps and installing signed updates require separate validation.
 
 To inspect the time and memory measurements for opening and searching 500 encrypted in-memory records, run `xcrun xcresulttool get test-results metrics --path "$results"`.
 
@@ -153,4 +153,4 @@ This project is licensed under the MIT License — see the [LICENSE](LICENSE) fi
 
 - [Sparkle](https://sparkle-project.org/) — Software update framework for macOS
 - [SwiftLint](https://github.com/realm/SwiftLint) — Swift style and conventions enforcer
-- Apple VisionKit — On-device OCR engine
+- Apple VisionKit and Vision — On-device text recognition
