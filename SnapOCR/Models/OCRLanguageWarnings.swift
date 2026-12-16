@@ -7,8 +7,6 @@ struct OCRLanguageWarning: Identifiable, Sendable {
     let id: String
     /// Localization key for the warning message.
     let messageKey: String
-    /// SF Symbol name for the warning icon.
-    let iconName = "exclamationmark.triangle.fill"
 }
 
 enum OCRLanguageWarnings {

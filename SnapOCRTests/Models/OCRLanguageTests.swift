@@ -20,22 +20,22 @@ struct OCRLanguageTests {
         #expect(OCRLanguageDefinition.defaultLanguageCodes == ["ja", "en"])
     }
 
-    @Test func everyGroupHasAtLeastOneLanguage() {
+    @Test func everyGroupHasAtLeastOneLanguage() throws {
         for group in OCRLanguageGroup.allCases {
-            let languages = OCRLanguageDefinition.languages(for: group)
+            let languages = try #require(OCRLanguageDefinition.languagesByGroup[group])
             #expect(!languages.isEmpty, "Group \(group) should have at least one language")
         }
     }
 
-    @Test func everyLanguageIsListedInItsGroup() {
+    @Test func everyLanguageIsListedInItsGroup() throws {
         for language in OCRLanguageDefinition.allLanguages {
-            let codes = OCRLanguageDefinition.languages(for: language.group).map(\.code)
+            let codes = try #require(OCRLanguageDefinition.languagesByGroup[language.group]).map(\.code)
             #expect(codes.contains(language.code))
         }
     }
 
-    @Test func indonesianAndMalayAreInSoutheastAsianGroup() {
-        let codes = OCRLanguageDefinition.languages(for: .southeastAsian).map(\.code)
+    @Test func indonesianAndMalayAreInSoutheastAsianGroup() throws {
+        let codes = try #require(OCRLanguageDefinition.languagesByGroup[.southeastAsian]).map(\.code)
         #expect(codes.contains("id"))
         #expect(codes.contains("ms"))
     }
