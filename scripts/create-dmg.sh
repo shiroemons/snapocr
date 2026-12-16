@@ -12,10 +12,16 @@ MOUNT_POINT="$WORK_DIR/volume"
 RW_DMG="$WORK_DIR/writable.dmg"
 ICON_SWIFT="$WORK_DIR/set-icon.swift"
 mounted=false
+macos_version=$(sw_vers -productVersion)
+major_version=${macos_version%%.*}
 
 cleanup() {
     if [ "$mounted" = true ]; then
-        hdiutil detach "$MOUNT_POINT" -force || return 1
+        if (( major_version >= 27 )); then
+            diskutil eject force "$MOUNT_POINT" || return 1
+        else
+            hdiutil detach "$MOUNT_POINT" -force || return 1
+        fi
     fi
     rm -f "$RW_DMG" "$ICON_SWIFT"
     if [ -d "$MOUNT_POINT" ]; then rmdir "$MOUNT_POINT"; fi
@@ -24,8 +30,14 @@ cleanup() {
 trap cleanup EXIT
 
 echo "Creating writable DMG..."
-hdiutil create -size 200m -fs HFS+ -volname "$APP_NAME" "$RW_DMG"
-hdiutil attach "$RW_DMG" -mountpoint "$MOUNT_POINT"
+# macOS 27 から hdiutil のイメージ作成・マウント・変換は非推奨。
+if (( major_version >= 27 )); then
+    diskutil image create blank --size $((200 * 1024 * 1024)) --volumeName "$APP_NAME" --fs APFS "$RW_DMG"
+    diskutil image attach --mountPoint "$MOUNT_POINT" "$RW_DMG"
+else
+    hdiutil create -size 200m -fs HFS+ -volname "$APP_NAME" "$RW_DMG"
+    hdiutil attach "$RW_DMG" -mountpoint "$MOUNT_POINT"
+fi
 mounted=true
 
 echo "Copying app bundle..."
@@ -101,11 +113,19 @@ cp "$ICON_FILE" "$MOUNT_POINT/.VolumeIcon.icns"
 SetFile -a C "$MOUNT_POINT"
 
 echo "Detaching DMG..."
-hdiutil detach "$MOUNT_POINT"
+if (( major_version >= 27 )); then
+    diskutil eject "$MOUNT_POINT"
+else
+    hdiutil detach "$MOUNT_POINT"
+fi
 mounted=false
 
 echo "Converting to compressed DMG..."
-hdiutil convert "$RW_DMG" -format UDZO -o "$OUTPUT_DMG_PATH"
+if (( major_version >= 27 )); then
+    diskutil image create from --format UDZO "$RW_DMG" "$OUTPUT_DMG_PATH"
+else
+    hdiutil convert "$RW_DMG" -format UDZO -o "$OUTPUT_DMG_PATH"
+fi
 
 # DMG ファイル自体にはカスタムアイコンを付けない。拡張属性（リソースフォーク）が付くと
 # codesign が "detritus not allowed" で失敗し、ダウンロードすれば属性は失われるので利点もない。
