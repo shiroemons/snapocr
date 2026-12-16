@@ -37,6 +37,64 @@ struct HotkeyServiceTests {
         #expect(service.keyCode == f18)
     }
 
+    @Test func failedHandlerInstallationDoesNotReserveShortcut() {
+        let registration = HotkeyService.Registration(install: { _, _, _, _, _, _ in OSStatus(paramErr) })
+        let service = HotkeyService(registration: registration)
+        let other = HotkeyService()
+        defer { other.unregister() }
+        #expect(!service.updateHotkey(keyCode: f18, modifiers: noModifiers))
+        #expect(service.keyCode == SettingsService.defaultHotkeyKeyCode)
+        #expect(other.updateHotkey(keyCode: f18, modifiers: noModifiers))
+    }
+
+    @Test func installedHandlerForwardsOnlyEventsWithAContext() throws {
+        var handler: EventHandlerUPP?
+        var context: UnsafeMutableRawPointer?
+        let registration = HotkeyService.Registration(install: { target, callback, count, types, userData, output in
+            handler = callback
+            context = userData
+            return InstallEventHandler(target, callback, count, types, userData, output)
+        })
+        let service = HotkeyService(registration: registration)
+        defer { service.unregister() }
+        var presses = 0
+        service.onHotkeyPressed = { presses += 1 }
+        try #require(service.updateHotkey(keyCode: f18, modifiers: noModifiers))
+        let callback = try #require(handler)
+        #expect(callback(nil, nil, nil) == OSStatus(eventNotHandledErr))
+        #expect(presses == 0)
+        #expect(callback(nil, nil, context) == noErr)
+        #expect(presses == 1)
+    }
+
+    @Test func unregisterDoesNotReuseInvalidHandlesEvenWhenCarbonReturnsErrors() {
+        var removed = 0
+        var released = 0
+        // エラーを再現する場合も、テストの登録自体は必ず OS から解除する。
+        let registration = HotkeyService.Registration(
+            remove: { ref in
+                #expect(RemoveEventHandler(ref) == noErr)
+                removed += 1
+                return OSStatus(paramErr)
+            },
+            unregister: { ref in
+                #expect(UnregisterEventHotKey(ref) == noErr)
+                released += 1
+                return OSStatus(paramErr)
+            }
+        )
+        let service = HotkeyService(registration: registration)
+        #expect(service.updateHotkey(keyCode: f18, modifiers: noModifiers))
+        service.unregister()
+        service.unregister()
+        #expect(removed == 1)
+        #expect(released == 1)
+        #expect(service.updateHotkey(keyCode: f18, modifiers: noModifiers))
+        service.unregister()
+        #expect(removed == 2)
+        #expect(released == 2)
+    }
+
     @Test func changingToKeyHeldByAnotherInstanceFailsAndKeepsOldKey() {
         let holder = HotkeyService()
         let service = HotkeyService()

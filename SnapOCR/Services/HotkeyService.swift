@@ -7,6 +7,16 @@ final class HotkeyService: HotkeyServiceProtocol {
     /// "SOCR" in ASCII — unique app signature
     private static let hotkeyID = EventHotKeyID(signature: 0x534F_4352, id: 1)
 
+    struct Registration {
+        var install: (
+            EventTargetRef?, EventHandlerUPP?, Int, UnsafePointer<EventTypeSpec>?,
+            UnsafeMutableRawPointer?, UnsafeMutablePointer<EventHandlerRef?>?
+        ) -> OSStatus = InstallEventHandler
+        var remove: (EventHandlerRef?) -> OSStatus = RemoveEventHandler
+        var unregister: (EventHotKeyRef?) -> OSStatus = UnregisterEventHotKey
+    }
+
+    private let registration: Registration
     var onHotkeyPressed: (@MainActor () -> Void)?
 
     private var hotkeyRef: EventHotKeyRef?
@@ -14,6 +24,10 @@ final class HotkeyService: HotkeyServiceProtocol {
 
     private(set) var keyCode: UInt32 = SettingsService.defaultHotkeyKeyCode
     private(set) var modifiers: UInt32 = SettingsService.defaultHotkeyModifiers
+
+    init(registration: Registration = Registration()) {
+        self.registration = registration
+    }
 
     isolated deinit {
         // ハンドラは self を非保持の userData として持つので、解放前に必ず外す
@@ -59,7 +73,7 @@ final class HotkeyService: HotkeyServiceProtocol {
     func unregister() {
         releaseHotkey()
         if let ref = eventHandlerRef {
-            let status = RemoveEventHandler(ref)
+            let status = registration.remove(ref)
             if status != noErr {
                 Self.logger.warning("RemoveEventHandler failed with status: \(status)")
             }
@@ -69,7 +83,7 @@ final class HotkeyService: HotkeyServiceProtocol {
 
     private func releaseHotkey() {
         guard let ref = hotkeyRef else { return }
-        let status = UnregisterEventHotKey(ref)
+        let status = registration.unregister(ref)
         if status != noErr {
             Self.logger.warning("UnregisterEventHotKey failed with status: \(status)")
         }
@@ -82,7 +96,7 @@ final class HotkeyService: HotkeyServiceProtocol {
             eventClass: OSType(kEventClassKeyboard),
             eventKind: UInt32(kEventHotKeyPressed)
         )
-        let status = InstallEventHandler(
+        let status = registration.install(
             GetApplicationEventTarget(),
             { _, _, userData -> OSStatus in
                 guard let userData else { return OSStatus(eventNotHandledErr) }
