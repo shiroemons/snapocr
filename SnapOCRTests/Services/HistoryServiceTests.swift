@@ -9,6 +9,38 @@ import Testing
 
 @testable import SnapOCR
 
+/// 一時ストアを使い、失敗させる操作以外は SwiftData の保存とロールバックをそのまま通す。
+@MainActor
+private final class FallibleHistoryContext: HistoryContext {
+    private let context: ModelContext
+    var failReads = false
+    var failWrites = false
+    var hasChanges: Bool { context.hasChanges }
+
+    init(_ container: ModelContainer) {
+        context = ModelContext(container)
+    }
+
+    func fetch<T: PersistentModel>(_ descriptor: FetchDescriptor<T>) throws -> [T] {
+        if failReads { throw CocoaError(.fileReadUnknown) }
+        return try context.fetch(descriptor)
+    }
+
+    func fetchCount<T: PersistentModel>(_ descriptor: FetchDescriptor<T>) throws -> Int {
+        if failReads { throw CocoaError(.fileReadUnknown) }
+        return try context.fetchCount(descriptor)
+    }
+
+    func insert<T: PersistentModel>(_ model: T) { context.insert(model) }
+    func delete<T: PersistentModel>(_ model: T) { context.delete(model) }
+    func rollback() { context.rollback() }
+
+    func save() throws {
+        if failWrites { throw CocoaError(.fileWriteOutOfSpace) }
+        try context.save()
+    }
+}
+
 @Suite("HistoryService Tests")
 @MainActor
 struct HistoryServiceTests {
@@ -23,6 +55,43 @@ struct HistoryServiceTests {
         for i in 0..<count {
             service.addRecord(text: "Record \(i)", languages: [], timestamp: base.addingTimeInterval(Double(i)))
         }
+    }
+
+    @Test func failedSavesRollbackInsertionAndDeletionBeforeNextWrite() throws {
+        let container = try makeInMemoryModelContainer()
+        let context = FallibleHistoryContext(container)
+        let history = try HistoryService(modelContainer: container, makeContext: { _ in context })
+        addRecords(2, to: history)
+        let original = try #require(history.recentRecords.first)
+        context.failWrites = true
+        history.addRecord(text: "未保存", languages: [], maxCount: 1)
+        #expect(history.recordCount() == 2)
+        #expect(history.recentRecords.map(\.text) == ["Record 1", "Record 0"])
+        history.delete(original)
+        #expect(history.recentRecords.map(\.text) == ["Record 1", "Record 0"])
+        history.deleteAll()
+        #expect(history.recordCount() == 2)
+        context.failWrites = false
+        history.addRecord(text: "復旧", languages: ["ja"])
+        let reopened = try HistoryService(modelContainer: container)
+        #expect(reopened.fetchAll().map(\.text) == ["復旧", "Record 1", "Record 0"])
+    }
+
+    @Test func temporaryReadFailurePreservesRecordsAndHidesStaleResults() throws {
+        let container = try makeInMemoryModelContainer()
+        let context = FallibleHistoryContext(container)
+        let history = try HistoryService(modelContainer: container, makeContext: { _ in context })
+        addRecords(2, to: history)
+        context.failReads = true
+        #expect(history.fetchAll().isEmpty)
+        #expect(history.recordCount() == 0)
+        history.deleteAll()
+        history.addRecord(text: "追加", languages: ["ja"])
+        #expect(history.recentRecords.isEmpty)
+        context.failReads = false
+        #expect(history.fetchAll().map(\.text) == ["追加", "Record 1", "Record 0"])
+        history.trimToLimit(2)
+        #expect(history.recentRecords.map(\.text) == ["追加", "Record 1"])
     }
 
     // MARK: - Add

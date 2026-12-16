@@ -9,6 +9,19 @@ import Observation
 import os
 import SwiftData
 
+@MainActor
+protocol HistoryContext: AnyObject {
+    var hasChanges: Bool { get }
+    func fetch<T: PersistentModel>(_ descriptor: FetchDescriptor<T>) throws -> [T]
+    func fetchCount<T: PersistentModel>(_ descriptor: FetchDescriptor<T>) throws -> Int
+    func insert<T: PersistentModel>(_ model: T)
+    func delete<T: PersistentModel>(_ model: T)
+    func save() throws
+    func rollback()
+}
+
+extension ModelContext: HistoryContext {}
+
 /// OCR履歴のCRUD操作を提供するサービス。
 /// SwiftDataのModelContextを使用してCaptureRecordを永続化する。
 @Observable
@@ -19,7 +32,7 @@ final class HistoryService {
 
     /// Retained to prevent deallocation; ModelContext does not strongly reference its container.
     private let modelContainer: ModelContainer
-    private let modelContext: ModelContext
+    private let modelContext: any HistoryContext
     private let key: SymmetricKey
     private static let sessionKey = SymmetricKey(size: .bits256)
 
@@ -27,10 +40,11 @@ final class HistoryService {
 
     init(
         modelContainer: ModelContainer,
-        keyProvider: @MainActor (Bool) throws -> SymmetricKey = { try HistoryKey.load(allowCreation: $0) }
+        keyProvider: @MainActor (Bool) throws -> SymmetricKey = HistoryKey().load,
+        makeContext: (ModelContainer) -> any HistoryContext = ModelContext.init
     ) throws {
         self.modelContainer = modelContainer
-        let context = ModelContext(modelContainer)
+        let context = makeContext(modelContainer)
         self.modelContext = context
         var encrypted = Self.newestFirstDescriptor()
         encrypted.predicate = #Predicate { $0.ciphertext != nil }
@@ -180,7 +194,7 @@ final class HistoryService {
         do {
             recentRecords = try readRecords(limit: Self.recentRecordsLimit)
         } catch {
-            Self.logger.error("Failed to refresh recent records: \(error.localizedDescription)")
+            Self.logger.error("Failed to refresh recent records: \(error.localizedDescription, privacy: .private)")
             recentRecords = []
         }
     }

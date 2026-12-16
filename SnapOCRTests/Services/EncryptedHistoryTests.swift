@@ -28,25 +28,23 @@ struct EncryptedHistoryTests {
 
     @Test func keyIsGeneratedOnceAndReused() throws {
         var stored: Data?
-        let created = try HistoryKey.load(
-            allowCreation: true,
+        let created = try HistoryKey(
             read: { _, _ in errSecItemNotFound },
             add: { attributes, _ in
                 let item = attributes as? [String: Any]
                 stored = item?[kSecValueData as String] as? Data
                 return errSecSuccess
             }
-        )
+        ).load(allowCreation: true)
         #expect(stored?.count == 32)
         let original = try #require(stored)
-        let restored = try HistoryKey.load(
-            allowCreation: false,
+        let restored = try HistoryKey(
             read: { _, result in
                 result?.pointee = original as CFData
                 return errSecSuccess
             },
             add: { _, _ in errSecDuplicateItem }
-        )
+        ).load(allowCreation: false)
         #expect(created == restored)
     }
 
@@ -54,8 +52,7 @@ struct EncryptedHistoryTests {
         for status in [errSecItemNotFound, errSecAuthFailed, errSecSuccess] {
             var attemptedWrite = false
             #expect(throws: HistoryKey.Failure.self) {
-                try HistoryKey.load(
-                    allowCreation: status != errSecItemNotFound,
+                try HistoryKey(
                     read: { _, result in
                         result?.pointee = Data([0]) as CFData
                         return status
@@ -64,14 +61,14 @@ struct EncryptedHistoryTests {
                         attemptedWrite = true
                         return errSecSuccess
                     }
-                )
+                ).load(allowCreation: status != errSecItemNotFound)
             }
             #expect(!attemptedWrite)
         }
         #expect(throws: HistoryKey.Failure.self) {
-            try HistoryKey.load(
-                allowCreation: true, read: { _, _ in errSecItemNotFound }, add: { _, _ in errSecAuthFailed }
-            )
+            try HistoryKey(
+                read: { _, _ in errSecItemNotFound }, add: { _, _ in errSecAuthFailed }
+            ).load(allowCreation: true)
         }
     }
 
@@ -170,6 +167,16 @@ struct EncryptedHistoryTests {
             try context.save()
             let recovered = try HistoryService(modelContainer: open(url)) { _ in key }
             #expect(recovered.fetchAll().map(\.text) == ["保存済み"])
+        }
+    }
+
+    @Test func encryptionFailureNeverSavesPlaintext() throws {
+        try withStore { url in
+            let container = try open(url)
+            let history = try HistoryService(modelContainer: container) { _ in SymmetricKey(data: Data([0])) }
+            history.addRecord(text: "保存しない本文", languages: ["ja"])
+            #expect(history.recentRecords.isEmpty)
+            #expect(try ModelContext(container).fetchCount(FetchDescriptor<CaptureRecord>()) == 0)
         }
     }
 

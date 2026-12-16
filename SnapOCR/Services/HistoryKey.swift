@@ -2,18 +2,17 @@ import CryptoKit
 import Foundation
 import Security
 
-enum HistoryKey {
+struct HistoryKey {
     enum Failure: Error {
         case invalidKey
         case keychain(OSStatus)
     }
 
     // Developer ID 配布ではアクセスグループ用のプロファイルを要求しない macOS のキーチェーンを使う。
-    static func load(
-        allowCreation: Bool,
-        read: (CFDictionary, UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus = SecItemCopyMatching,
-        add: (CFDictionary, UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus = SecItemAdd
-    ) throws -> SymmetricKey {
+    var read: (CFDictionary, UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus = SecItemCopyMatching
+    var add: (CFDictionary, UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus = SecItemAdd
+
+    func load(allowCreation: Bool) throws -> SymmetricKey {
         guard let identifier = Bundle.main.bundleIdentifier else { throw Failure.invalidKey }
         let item: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
