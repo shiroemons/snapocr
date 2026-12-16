@@ -1,6 +1,76 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "History key" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "履歴の暗号鍵"
+          }
+        }
+      }
+    },
+    "This Mac only (Secure Enclave)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Mac のみ（Secure Enclave）"
+          }
+        }
+      }
+    },
+    "Keychain" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーチェーン"
+          }
+        }
+      }
+    },
+    "Rotate Key…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鍵を更新…"
+          }
+        }
+      }
+    },
+    "Re-encrypt all history with a new key?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しい鍵で履歴全件を再暗号化しますか？"
+          }
+        }
+      }
+    },
+    "Secure Enclave keys cannot move to another Mac. Old keys are kept for backups." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Secure Enclave の鍵は別の Mac に移行できません。以前の鍵はバックアップの復元用に残ります。"
+          }
+        }
+      }
+    },
+    "Key rotation failed. Your original history is unchanged." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鍵を更新できませんでした。元の履歴は変更されていません。"
+          }
+        }
+      }
+    },
     "Access OCR history" : {
       "localizations" : {
         "ja" : {

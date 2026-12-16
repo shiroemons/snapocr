@@ -3,6 +3,7 @@
 //  SnapOCR
 //
 
+import CryptoKit
 import SwiftUI
 
 /// 削除が発生する設定変更は、確認が済むまで保存済みの値に反映しない。
@@ -13,6 +14,8 @@ final class HistoryPreferences {
     let historyService: HistoryService
     var showingDeleteConfirmation = false
     var showingDisableConfirmation = false
+    var showingRotationConfirmation = false
+    var rotationFailed = false
     private(set) var pendingMaxCount: Int?
 
     init(settingsService: SettingsService, historyService: HistoryService) {
@@ -77,6 +80,22 @@ final class HistoryPreferences {
     func requestDeleteAll() {
         showingDeleteConfirmation = true
     }
+
+    func requestRotation() { showingRotationConfirmation = true }
+
+    func useDeviceKey() { rotate(deviceOnly: true) }
+
+    func usePortableKey() { rotate(deviceOnly: false) }
+
+    private func rotate(deviceOnly: Bool) {
+        settingsService.authenticateHistory {
+            do {
+                try self.historyService.rotateKey(deviceOnly: deviceOnly)
+            } catch {
+                self.rotationFailed = true
+            }
+        }
+    }
 }
 
 @MainActor
@@ -95,6 +114,7 @@ struct HistorySettingsView: View {
     var body: some View {
         Form {
             storageSection
+            encryptionSection
             managementSection
         }
         .formStyle(.grouped)
@@ -200,6 +220,39 @@ struct HistorySettingsView: View {
                     )
                 }
             }
+        }
+    }
+
+    private var encryptionSection: some View {
+        Section {
+            LabeledContent(String(localized: "History key", bundle: bundle)) {
+                Text(preferences.historyService.deviceBound
+                    ? String(localized: "This Mac only (Secure Enclave)", bundle: bundle)
+                    : String(localized: "Keychain", bundle: bundle))
+                Button(String(localized: "Rotate Key…", bundle: bundle), action: preferences.requestRotation)
+                    .disabled(!preferences.historyService.isPersistent || preferences.settingsService.authenticating)
+            }
+            .confirmationDialog(
+                String(localized: "Re-encrypt all history with a new key?", bundle: bundle),
+                isPresented: $preferences.showingRotationConfirmation,
+                titleVisibility: .visible
+            ) {
+                Button(
+                    String(localized: "This Mac only (Secure Enclave)", bundle: bundle),
+                    action: preferences.useDeviceKey
+                )
+                .disabled(!SecureEnclave.isAvailable)
+                Button(String(localized: "Keychain", bundle: bundle), action: preferences.usePortableKey)
+            } message: {
+                Text(String(
+                    localized: "Secure Enclave keys cannot move to another Mac. Old keys are kept for backups.",
+                    bundle: bundle
+                ))
+            }
+            .alert(
+                String(localized: "Key rotation failed. Your original history is unchanged.", bundle: bundle),
+                isPresented: $preferences.rotationFailed
+            ) {}
         }
     }
 
