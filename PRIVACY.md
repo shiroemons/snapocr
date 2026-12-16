@@ -28,6 +28,8 @@ Text recognition runs entirely on your device using Apple's VisionKit framework 
 
 SnapOCR places OCR text on the system clipboard so you can paste it. Once it is there, other software can read it. If you use a clipboard manager or Universal Clipboard, the text may reach that software or your other devices. SnapOCR does not control this.
 
+Optional automatic clearing applies to new OCR results and copies from history. After 60 seconds, SnapOCR clears the clipboard if it is still running and the clipboard owner has not changed. This cannot erase copies already taken by other software or devices.
+
 ## Network Access
 
 Sparkle checks for updates by requesting a signed feed over HTTPS and downloads updates from GitHub Releases. These requests expose the network address and standard request metadata to the hosting services. They do not contain screenshots, OCR history or clipboard contents.
@@ -53,7 +55,11 @@ SnapOCR itself never transmits this data. See [Clipboard](#clipboard) for how co
 
 The encryption key is stored separately in the macOS Keychain. Keep it when restoring or transferring the database. Losing the key makes encrypted history unreadable. If the history store or key cannot be opened at startup, SnapOCR warns you and keeps new history in memory until you quit. If in-memory storage also fails, SnapOCR warns you that new captures will not be saved. You can still recognize and copy text. Restore access and restart to retry.
 
-SnapOCR encrypts existing sandbox entries when it first opens the old store successfully. Migration and deletion cannot guarantee removal of previous plaintext from SQLite journals, unused disk space or backups. Search runs on decrypted text in memory.
+SnapOCR migrates plaintext and older encrypted sandbox entries on first successful open. It authenticates each entry's ID, timestamp, language codes and key generation together with the text. These fields remain readable. Authentication cannot detect deletion or restoration of an entire valid entry. Migration rebuilds the SQLite store and truncates its write-ahead log. SnapOCR cannot erase old backups or guarantee physical erasure.
+
+**History lock** is off by default. It hides menu previews and requires macOS owner authentication to open the list or change the lock setting. It protects the app's display. The running app can still decrypt history in memory, save captures and copy recognized text. Clipboard contents, notifications and toasts are independent.
+
+**Key rotation** requires macOS authentication. SnapOCR verifies the new Keychain item before saving the re-encrypted records. Old keys remain available for their original backups. With **This Mac only**, the Keychain holds a wrapped AES key and the Secure Enclave key's encrypted representation. The original Mac is required to unwrap it. To transfer your history, rotate back to **Keychain** on the original Mac before backing up the store and key.
 
 ### Versions 1.0.0 and earlier
 
