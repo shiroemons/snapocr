@@ -54,16 +54,16 @@
 | アーキテクチャ | MVVM + Service 層 | SwiftUI + `@Observable` との親和性が高い。メニューバーユーティリティの規模に適切（TCA はオーバーキル） |
 | UI フレームワーク | SwiftUI（デプロイメントターゲット macOS 26.0） | Liquid Glass デザイン対応、最新 API を活用可能 |
 | メニューバー | NSMenu + NSHostingView (SwiftUI ハイブリッド) | NSPopover より高速でネイティブな挙動。リッチ UI を NSMenu 内に描画 |
-| OCR エンジン | VisionKit (`ImageAnalyzer`) と Vision (`RecognizeTextRequest`) | OS 標準の機能で読み順を保ち、文字を取得できなかった場合も端末内で再認識する |
+| OCR エンジン | VisionKit (`ImageAnalyzer`) | OS 標準、構造化テキスト認識（`transcript` による自動読み順解決）、縦書き日本語対応、外部依存なし |
 | スクリーンキャプチャ | ScreenCaptureKit | macOS 12.3+ のモダンな画面キャプチャ API |
 | ホットキー | Carbon API (`RegisterEventHotKey`) | レガシーだが最も確実。アクセシビリティ権限不要、多数の実績あり |
 | データ永続化 | SwiftData | macOS 26 で安定した Apple 純正 ORM。OCR 履歴の保存に最適 |
 | リンター | SwiftLint、actionlint、ShellCheck (Homebrew) | Swift、GitHub Actions、シェルスクリプトを CI で検査 |
 | テスト | Swift Testing (`@Test` / `@Suite` / `#expect`) | 並列実行・パラメタライズドテスト対応。性能計測には XCTest を使用 |
 | 自動アップデート | Sparkle 2.11.0 (SPM) | EdDSA 署名、Sandbox 対応、Markdown リリースノート |
-| CI/CD | GitHub Actions (`xcode-27` runner) | ビルド・署名・公証・appcast 生成・リリースの完全自動化 |
+| CI/CD | GitHub Actions (`xcode-27`、`macos-26`) | ビルド・署名・公証・appcast 生成・リリースの完全自動化 |
 | パッケージ配布 | Homebrew Cask (自前 tap) | `brew install` でのインストールをサポート |
-| ビルドシステム | Xcode 27.1+ / Swift Package Manager | CI とリリースも Xcode 27.1 に固定。依存は `Package.resolved` で固定 |
+| ビルドシステム | Xcode 27.1+ / Swift Package Manager | ビルド検査とリリースは Xcode 27.1、全体テストは Xcode 26.6。依存は `Package.resolved` で固定 |
 
 ---
 
@@ -94,7 +94,7 @@
 - **縦書きテキスト対応**: `ImageAnalyzer` が自動的に検出・処理
 - 認識結果は `analysis.transcript` で取得（自動的に適切な読み順で構造化済み）
   - 横書き・縦書きの読み順ソートは `ImageAnalyzer` が内部処理
-- 結果が空または空白のみの場合に限り、キャンセルを確認して Vision で 1 回再認識する。CPU を利用できる処理段階では CPU を指定し、言語は設定に従う。言語の指定がなければ自動検出する
+- キャンセル済みの場合は認識を開始しない
 
 #### 3.1.4 クリップボードへのコピー
 
@@ -385,9 +385,9 @@ PR / push 時に実行する品質保証ワークフロー:
 
 - **静的検査**: `swiftlint --strict`、`actionlint`、`shellcheck build.sh scripts/*.sh` に加え、Debug のビルドログで `bash scripts/analyze.sh` を実行
 - **ビルド確認**: Debug の `build-for-testing` と Release の `build` は Swift の警告をエラーとする
-- **テスト実行**: `xcodebuild test-without-building` で並列実行し、`xccov` でターゲット別の行カバレッジを出力する。`scripts/check-coverage.sh` は `SnapOCR.app` の実行可能行と実行行を比較し、未実行行がある場合や計測できない場合に CI を失敗させる
+- **テスト実行**: `xcodebuild test` で並列実行し、`xccov` でターゲット別の行カバレッジを出力する。`scripts/check-coverage.sh` は `SnapOCR.app` の実行可能行と実行行を比較し、未実行行がある場合や計測できない場合に CI を失敗させる
 - 依存解決: `-disableAutomaticPackageResolution` で `Package.resolved` の版だけを使う
-- macOS runner: `xcode-27`（`DEVELOPER_DIR` で Xcode 27.1 に固定）
+- ビルドと静的検査は `xcode-27`（Xcode 27.1）、全体テストとカバレッジ判定は `macos-26`（Xcode 26.6）で並行実行する。macOS 27 の仮想 Mac では文字認識モデルが要求する Neural Engine が利用できない
 - Action は SHA で固定し、Dependabot で週次に更新を確認する
 
 #### 3.9.5 リリース手順（開発者向け）
@@ -437,7 +437,7 @@ Sparkle を更新するときは、`Package.resolved` と `release.yml` の `SPA
 
 | テスト対象 | テスト内容 | 方式 |
 |-----------|-----------|------|
-| OCR フロー | 代替サービスでの失敗と中断、合成画像と専用ウィンドウを使った実認識、空の結果からの Vision による再認識 | `@Test` |
+| OCR フロー | 代替サービスでの失敗と中断、合成画像と専用ウィンドウを使った VisionKit の実認識 | `@Test` |
 | 設定管理 | UserDefaults の読み書き、デフォルト値 | `@Suite` でグループ化 |
 | クリップボード | `NSPasteboard` へのコピー処理 | `@Test` |
 | 履歴管理 | SwiftData CRUD、件数制限、検索、再コピー、暗号化と移行 | 通常はメモリ内、移行と暗号化は一時 SQLite ストアで検証 |
@@ -666,7 +666,7 @@ Carbon API (`RegisterEventHotKey` / `UnregisterEventHotKey`) を採用する。
 ### 7.2 縦書きテキストの読み順
 
 - VisionKit `ImageAnalyzer` の `analysis.transcript` は、横書き・縦書きを問わず適切な読み順で構造化済みのテキストを返す
-- 再認識時は Vision が返した順に各領域の第 1 候補を改行で結合する。複数列の縦書きでは読み順が異なる可能性がある
+- 手動での座標ベースのソートは行わない。縦書き 1 列の文字順を実画像で検証する
 
 ### 7.3 macOS Tahoe の画面収録権限
 
