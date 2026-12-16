@@ -9,7 +9,11 @@ enum HistoryKey {
     }
 
     // Developer ID 配布ではアクセスグループ用のプロファイルを要求しない macOS のキーチェーンを使う。
-    static func load(allowCreation: Bool) throws -> SymmetricKey {
+    static func load(
+        allowCreation: Bool,
+        read: (CFDictionary, UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus = SecItemCopyMatching,
+        add: (CFDictionary, UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus = SecItemAdd
+    ) throws -> SymmetricKey {
         guard let identifier = Bundle.main.bundleIdentifier else { throw Failure.invalidKey }
         let item: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -19,7 +23,7 @@ enum HistoryKey {
         var query = item
         query[kSecReturnData as String] = true
         var result: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        let status = read(query as CFDictionary, &result)
         if status == errSecSuccess {
             guard let data = result as? Data, data.count == 32 else { throw Failure.invalidKey }
             return SymmetricKey(data: data)
@@ -29,7 +33,7 @@ enum HistoryKey {
         let key = SymmetricKey(size: .bits256)
         var attributes = item
         attributes[kSecValueData as String] = key.withUnsafeBytes { Data($0) }
-        let added = SecItemAdd(attributes as CFDictionary, nil)
+        let added = add(attributes as CFDictionary, nil)
         guard added == errSecSuccess else { throw Failure.keychain(added) }
         return key
     }

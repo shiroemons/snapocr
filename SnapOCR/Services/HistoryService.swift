@@ -27,7 +27,7 @@ final class HistoryService {
 
     init(
         modelContainer: ModelContainer,
-        keyProvider: @MainActor (Bool) throws -> SymmetricKey = HistoryKey.load
+        keyProvider: @MainActor (Bool) throws -> SymmetricKey = { try HistoryKey.load(allowCreation: $0) }
     ) throws {
         self.modelContainer = modelContainer
         let context = ModelContext(modelContainer)

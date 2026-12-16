@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import Security
 @testable import SnapOCR
 import SwiftData
 import Testing
@@ -24,6 +25,55 @@ private enum LegacyHistory {
 @MainActor
 struct EncryptedHistoryTests {
     private let key = SymmetricKey(size: .bits256)
+
+    @Test func keyIsGeneratedOnceAndReused() throws {
+        var stored: Data?
+        let created = try HistoryKey.load(
+            allowCreation: true,
+            read: { _, _ in errSecItemNotFound },
+            add: { attributes, _ in
+                let item = attributes as? [String: Any]
+                stored = item?[kSecValueData as String] as? Data
+                return errSecSuccess
+            }
+        )
+        #expect(stored?.count == 32)
+        let original = try #require(stored)
+        let restored = try HistoryKey.load(
+            allowCreation: false,
+            read: { _, result in
+                result?.pointee = original as CFData
+                return errSecSuccess
+            },
+            add: { _, _ in errSecDuplicateItem }
+        )
+        #expect(created == restored)
+    }
+
+    @Test func missingDeniedAndMalformedKeysNeverTriggerReplacement() {
+        for status in [errSecItemNotFound, errSecAuthFailed, errSecSuccess] {
+            var attemptedWrite = false
+            #expect(throws: HistoryKey.Failure.self) {
+                try HistoryKey.load(
+                    allowCreation: status != errSecItemNotFound,
+                    read: { _, result in
+                        result?.pointee = Data([0]) as CFData
+                        return status
+                    },
+                    add: { _, _ in
+                        attemptedWrite = true
+                        return errSecSuccess
+                    }
+                )
+            }
+            #expect(!attemptedWrite)
+        }
+        #expect(throws: HistoryKey.Failure.self) {
+            try HistoryKey.load(
+                allowCreation: true, read: { _, _ in errSecItemNotFound }, add: { _, _ in errSecAuthFailed }
+            )
+        }
+    }
 
     private func withStore(_ body: (URL) throws -> Void) throws {
         let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
