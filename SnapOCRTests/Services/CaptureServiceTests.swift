@@ -1,5 +1,5 @@
-import CoreGraphics
-import Foundation
+import AppKit
+@preconcurrency import ScreenCaptureKit
 @testable import SnapOCR
 import Testing
 
@@ -9,6 +9,50 @@ struct CaptureServiceTests {
     private typealias Geometry = CaptureService.Geometry
 
     private let screen = CGSize(width: 1920, height: 1080)
+
+    @Test func cancelledCaptureStopsBeforeRequestingPermission() async {
+        let task = Task { @MainActor in
+            try await CaptureService().captureRegion(
+                CGRect(x: 0, y: 0, width: 10, height: 10), displayID: 0, screenSize: screen, scaleFactor: 1
+            )
+        }
+        task.cancel()
+        await #expect(throws: CancellationError.self) { try await task.value }
+    }
+
+    @Test func recognizesOnlyTheTestWindowUsingScreenCaptureKit() async throws {
+        let frame = CGRect(x: 0, y: 0, width: 480, height: 130)
+        let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.hasShadow = false
+        window.backgroundColor = .white
+        window.ignoresMouseEvents = true
+        let label = NSTextField(labelWithString: "Hello World")
+        label.font = .systemFont(ofSize: 50)
+        label.textColor = .black
+        label.frame = CGRect(x: 60, y: 30, width: 360, height: 70)
+        window.contentView?.addSubview(label)
+        window.orderBack(nil)
+        window.display()
+
+        // テスト用ウィンドウだけを指定し、デスクトップや他のアプリはキャプチャしない。
+        let content = try await SCShareableContent.currentProcess
+        let source = try #require(content.windows.first { candidate in
+            candidate.windowID == CGWindowID(window.windowNumber)
+                && candidate.owningApplication?.processID == ProcessInfo.processInfo.processIdentifier
+        })
+        let geometry = try #require(CaptureService.geometry(
+            for: CGRect(origin: .zero, size: frame.size), screenSize: frame.size, scaleFactor: 2
+        ))
+        let image = try await CaptureService.captureImage(
+            filter: SCContentFilter(desktopIndependentWindow: source), geometry: geometry
+        )
+        #expect(image.width == geometry.pixelWidth)
+        #expect(image.height == geometry.pixelHeight)
+        let result = try await OCRService().recognizeText(from: image, languages: ["en"])
+        #expect(result.trimmingCharacters(in: .whitespacesAndNewlines) == "Hello World")
+    }
 
     // MARK: - Scale Factor
 
@@ -135,7 +179,7 @@ struct CaptureServiceTests {
         // 画面の端に接しているだけで重なりがない範囲
         CGRect(x: 1920, y: 0, width: 100, height: 100),
         CGRect(x: 0, y: 0, width: 0, height: 100),
-        CGRect(x: 0, y: 0, width: 100, height: 0),
+        CGRect(x: 0, y: 0, width: 100, height: 0)
     ])
     func rectWithoutVisibleAreaHasNoGeometry(rect: CGRect) {
         #expect(CaptureService.geometry(for: rect, screenSize: screen, scaleFactor: 2.0) == nil)
@@ -162,7 +206,7 @@ struct CaptureServiceTests {
         (CGRect(x: 0, y: 0, width: 100, height: 0), CGFloat(2)),
         (CGRect(x: 0, y: 0, width: 100, height: 100), CGFloat(-1)),
         (CGRect(x: 0, y: 0, width: 100, height: 100), CGFloat(0)),
-        (CGRect(x: 5000, y: 5000, width: 100, height: 100), CGFloat(2)),
+        (CGRect(x: 5000, y: 5000, width: 100, height: 100), CGFloat(2))
     ])
     func invalidRegionThrows(rect: CGRect, scaleFactor: CGFloat) async {
         await #expect(throws: CaptureError.invalidRegion) {
@@ -179,7 +223,7 @@ struct CaptureServiceTests {
 
     @Test(arguments: [
         (CaptureError.noDisplay, "ディスプレイが見つかりません"),
-        (CaptureError.invalidRegion, "無効なキャプチャ領域です"),
+        (CaptureError.invalidRegion, "無効なキャプチャ領域です")
     ])
     func captureErrorIsTranslatedToJapanese(error: CaptureError, expected: String) throws {
         let bundle = try localizationBundle(for: "ja")
@@ -188,7 +232,7 @@ struct CaptureServiceTests {
 
     @Test(arguments: [
         (CaptureError.noDisplay, "No display found"),
-        (CaptureError.invalidRegion, "Invalid capture region"),
+        (CaptureError.invalidRegion, "Invalid capture region")
     ])
     func captureErrorIsShownInEnglish(error: CaptureError, expected: String) throws {
         let bundle = try localizationBundle(for: "en")
