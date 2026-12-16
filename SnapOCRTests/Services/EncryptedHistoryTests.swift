@@ -88,20 +88,27 @@ struct EncryptedHistoryTests {
         }
     }
 
-    private func withStore(_ body: (URL) throws -> Void) throws {
+    func makeStoreURL() throws -> URL {
         let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
-        defer {
-            do {
-                try FileManager.default.removeItem(at: directory)
-            } catch {
-                Issue.record("テスト用ストアの削除に失敗: \(error)")
-            }
-        }
-        try body(directory.appending(path: "history.store"))
+        return directory.appending(path: "history.store")
     }
 
-    private func open(_ url: URL) throws -> ModelContainer {
+    func removeStore(at url: URL) {
+        do {
+            try FileManager.default.removeItem(at: url.deletingLastPathComponent())
+        } catch {
+            Issue.record("テスト用ストアの削除に失敗: \(error)")
+        }
+    }
+
+    func withStore(_ body: (URL) throws -> Void) throws {
+        let url = try makeStoreURL()
+        defer { removeStore(at: url) }
+        try body(url)
+    }
+
+    func open(_ url: URL) throws -> ModelContainer {
         try ModelContainer(for: CaptureRecord.self, configurations: ModelConfiguration(url: url))
     }
 
@@ -193,6 +200,8 @@ struct EncryptedHistoryTests {
             let records = try context.fetch(FetchDescriptor<CaptureRecord>())
             let record = try #require(records.first)
             #expect(record.recordID != records.last?.recordID)
+            let swapped = try #require(records.last?.ciphertext)
+            #expect(throws: CryptoKitError.self) { try record.decrypt(swapped, using: key) }
             record.timestamp.addTimeInterval(1)
             #expect(throws: CryptoKitError.self) { try record.unlock(using: key) }
             record.timestamp = date

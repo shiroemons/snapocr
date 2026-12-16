@@ -5,7 +5,7 @@ import SwiftData
 import SwiftUI
 import Testing
 
-private final class OwnerAuthentication: LAContext {
+final class OwnerAuthentication: LAContext {
     var approved = false
     var requests = 0
 
@@ -17,7 +17,8 @@ private final class OwnerAuthentication: LAContext {
         #expect(policy == .deviceOwnerAuthentication)
         #expect(!localizedReason.isEmpty)
         requests += 1
-        Task { [approved] in reply(approved, nil) }
+        let result = approved
+        Task { reply(result, nil) }
     }
 }
 

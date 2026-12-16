@@ -11,7 +11,7 @@ import Testing
 
 /// 一時ストアを使い、失敗させる操作以外は SwiftData の保存とロールバックをそのまま通す。
 @MainActor
-private final class FallibleHistoryContext: HistoryContext {
+final class FallibleHistoryContext: HistoryContext {
     private let context: ModelContext
     var failReads = false
     var failWrites = false

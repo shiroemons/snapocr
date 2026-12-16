@@ -33,7 +33,11 @@ final class HistoryService {
     /// Retained to prevent deallocation; ModelContext does not strongly reference its container.
     private let modelContainer: ModelContainer
     private let modelContext: any HistoryContext
-    private let key: SymmetricKey
+    private let keyStore: HistoryKey
+    @ObservationIgnored private var key: SymmetricKey
+    private var generation: String?
+    let isPersistent: Bool
+    var deviceBound: Bool { generation?.hasPrefix("device-") == true }
     private static let sessionKey = SymmetricKey(size: .bits256)
 
     private(set) var recentRecords: [CaptureRecord] = []
@@ -44,23 +48,32 @@ final class HistoryService {
 
     init(
         modelContainer: ModelContainer,
-        keyProvider: @MainActor (Bool) throws -> SymmetricKey = HistoryKey().load,
+        keyStore: HistoryKey = HistoryKey(),
+        keyProvider: @MainActor (Bool) throws -> SymmetricKey? = { _ in nil },
         makeContext: (ModelContainer) -> any HistoryContext = ModelContext.init
     ) throws {
         self.modelContainer = modelContainer
+        self.keyStore = keyStore
         let context = makeContext(modelContainer)
         self.modelContext = context
         var encrypted = Self.newestFirstDescriptor()
         encrypted.predicate = #Predicate { $0.ciphertext != nil }
         encrypted.fetchLimit = 1
         let sample = try context.fetch(encrypted).first
-        if modelContainer.configurations.allSatisfy(\.isStoredInMemoryOnly) {
-            key = Self.sessionKey
+        isPersistent = modelContainer.configurations.contains { !$0.isStoredInMemoryOnly }
+        if isPersistent {
+            let version = sample == nil ? keyStore.currentGeneration : sample?.keyGeneration
+            generation = version
+            key = try keyProvider(sample == nil) ?? keyStore.load(allowCreation: sample == nil, generation: version)
         } else {
-            key = try keyProvider(sample == nil)
+            key = Self.sessionKey
         }
         try migrateHistory(encrypted: sample != nil)
         recentRecords = try readRecords(limit: Self.recentRecordsLimit)
+        // 設定を復元せずストアだけ戻した場合も、履歴を空にした後に保護方式を維持する。
+        if let generation, generation != keyStore.currentGeneration {
+            keyStore.currentGeneration = generation
+        }
     }
 
     private func migrateHistory(encrypted: Bool) throws {
@@ -75,7 +88,7 @@ final class HistoryService {
                 throw CocoaError(.fileReadCorruptFile)
             }
             if encrypted { try record.unlock(using: key) }
-            try record.encrypt(using: key)
+            try record.encrypt(using: key, generation: generation)
         }
         // 保存後に容量不足や中断が起きても次の起動で再試行する。マーカーには本文を含めない。
         if !pending.isEmpty {
@@ -102,6 +115,29 @@ final class HistoryService {
         else { throw CocoaError(.fileWriteUnknown) }
     }
 
+    func rotateKey(deviceOnly: Bool) throws {
+        guard isPersistent else { throw HistoryKey.Failure.invalidKey }
+        let next = (deviceOnly ? "device-" : "local-") + UUID().uuidString
+        let records = try modelContext.fetch(FetchDescriptor<CaptureRecord>())
+        for record in records { try record.unlock(using: key) }
+        // 新しい鍵を実際に取り出せることを確認し、保存成功まで旧鍵を有効にしておく。
+        let replacement = try keyStore.load(allowCreation: true, generation: next)
+        guard try keyStore.load(allowCreation: false, generation: next) == replacement else {
+            throw HistoryKey.Failure.invalidKey
+        }
+        do {
+            for record in records { try record.encrypt(using: replacement, generation: next) }
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            throw error
+        }
+        key = replacement
+        generation = next
+        keyStore.currentGeneration = next
+        refreshRecentRecords()
+    }
+
     // MARK: - Create
 
     func addRecord(
@@ -120,7 +156,7 @@ final class HistoryService {
             recognizedLanguages: languages
         )
         do {
-            try record.encrypt(using: key)
+            try record.encrypt(using: key, generation: generation)
         } catch {
             Self.logger.error("Failed to encrypt history record")
             return
