@@ -12,7 +12,9 @@ struct ViewLayoutTests {
     private let settings = SettingsService(userDefaults: TestUserDefaults.make())
     private let permission = PermissionService(preflight: { false })
 
-    @Test func disabledHistoryKeepsTheSameMenuRegardlessOfStoredText() throws {
+    @Test(arguments: [true, false])
+    func disabledHistoryKeepsTheSameMenuRegardlessOfStoredText(glass: Bool) throws {
+        settings.isLiquidGlassEnabled = glass
         let history = try HistoryService(modelContainer: makeInMemoryModelContainer())
         let panel = MenuBarPanelView(
             permissionService: permission, settingsService: settings, historyService: history,
@@ -30,9 +32,10 @@ struct ViewLayoutTests {
         #expect(history.recordCount() == 1)
     }
 
-    @Test(arguments: [AppLanguage.english, .japanese])
-    func onboardingFitsItsWindow(language: AppLanguage) {
+    @Test(arguments: [AppLanguage.english, .japanese], [true, false])
+    func onboardingFitsItsWindow(language: AppLanguage, glass: Bool) {
         settings.appLanguage = language
+        settings.isLiquidGlassEnabled = glass
         var granted = false
         let screenAccess = PermissionService { granted }
         defer { screenAccess.stopMonitoring() }
@@ -77,9 +80,10 @@ struct ViewLayoutTests {
         #expect(settings.hasCompletedOnboarding)
     }
 
-    @Test(arguments: [AppLanguage.english, .japanese])
-    func settingsFitAndOpeningTabsPreservesPreferences(language: AppLanguage) throws {
+    @Test(arguments: [AppLanguage.english, .japanese], [true, false])
+    func settingsFitAndOpeningTabsPreservesPreferences(language: AppLanguage, glass: Bool) throws {
         settings.appLanguage = language
+        settings.isLiquidGlassEnabled = glass
         settings.ocrLanguages = ["ja", "zh-Hans", "en", "de", "fr", "es"]
         let login = LoginItemService(appService: MockLoginItemRegistering(status: .requiresApproval))
         let history = try HistoryService(modelContainer: makeInMemoryModelContainer())
@@ -89,7 +93,13 @@ struct ViewLayoutTests {
             permissionService: permission, settingsService: settings, loginItemService: login,
             historyService: history, onShowOnboarding: {}, onShowHistory: {}, updater: updates.updater
         )
-        #expect(NSHostingView(rootView: tabs).fittingSize == CGSize(width: 800, height: 600))
+        #expect(tabs.panes == [.general, .ocr, .notifications, .history, .updates])
+        expectFits(tabs.panePicker, width: 640, height: 52)
+        for pane in tabs.panes {
+            tabs.selection.wrappedValue = pane
+            #expect(tabs.selection.wrappedValue == pane)
+            #expect(NSHostingView(rootView: tabs).fittingSize == CGSize(width: 800, height: 600))
+        }
         expectFits(GeneralSettingsView(
             permissionService: permission, settingsService: settings, loginItemService: login, onShowOnboarding: {}
         ))
@@ -106,9 +116,86 @@ struct ViewLayoutTests {
             #expect(history.recordCount() == 1)
         }
         #expect(settings.ocrLanguages == ["ja", "zh-Hans", "en", "de", "fr", "es"])
+        #expect(settings.isLiquidGlassEnabled == glass)
         #expect(login.requiresApproval)
     }
+}
 
+// MARK: - Liquid Glass
+
+extension ViewLayoutTests {
+    @Test(arguments: [
+        (true, false, ColorSchemeContrast.standard, ControlMaterial.glass),
+        (false, false, .standard, .standard),
+        (true, true, .standard, .opaque),
+        (false, true, .standard, .opaque),
+        (true, false, .increased, .opaque),
+        (false, false, .increased, .opaque),
+        (true, true, .increased, .opaque),
+        (false, true, .increased, .opaque)
+    ])
+    func controlMaterialRespectsAccessibilitySettings(
+        glass: Bool, reduce: Bool, contrast: ColorSchemeContrast, expected: ControlMaterial
+    ) {
+        let material = ControlMaterial(glassEnabled: glass, reduceTransparency: reduce, contrast: contrast)
+        #expect(material == expected)
+        expectFits(WindowBackground(material: material))
+        expectFits(material.barBackground, width: 500, height: 40)
+
+        // 実行環境で透明度が低減されていても、明暗両方で履歴バーの余白と内容領域を確認する。
+        for scheme in [ColorScheme.light, .dark] {
+            let panel = Button("Capture") {}
+                .modifier(PrimaryActionStyle())
+                .environment(\.controlMaterial, material)
+                .background { PanelBackground(material: material) }
+                .environment(\.colorScheme, scheme)
+            expectFits(panel, width: 320, height: 60)
+            let capture = CaptureActionView(
+                settingsService: settings, hotkeyLabel: "⌃⇧O", isPermissionGranted: true, onCapture: {}
+            )
+            .environment(\.controlMaterial, material)
+            .environment(\.colorScheme, scheme)
+            expectFits(capture, width: 320, height: 110)
+            let bar = Color.clear
+                .frame(width: 484, height: 32)
+                .modifier(HistoryBarStyle())
+                .environment(\.controlMaterial, material)
+                .environment(\.colorScheme, scheme)
+            let size = NSHostingView(rootView: bar).fittingSize
+            let expectedSize = expected == .glass ? CGSize(width: 500, height: 48) : CGSize(width: 484, height: 32)
+            #expect(size == expectedSize)
+        }
+    }
+
+    @Test func changingGlassPreservesFilteredHistorySelection() throws {
+        let history = try HistoryService(modelContainer: makeInMemoryModelContainer())
+        history.addRecord(text: "Apple", languages: ["en"])
+        history.addRecord(text: "Orange", languages: ["en"])
+        let view = HistoryListView(settingsService: settings, historyService: history)
+        let selection = view.selection
+        selection.searchText = "App"
+        selection.toggleEditing()
+        let matches = history.fetchAll(searchText: selection.searchText)
+        view.rows(for: matches).toggleAll()
+        let selectedID = try #require(matches.first?.persistentModelID)
+        let host = NSHostingController(rootView: view)
+        host.view.frame.size = CGSize(width: 500, height: 400)
+        host.view.layoutSubtreeIfNeeded()
+
+        for enabled in [false, true] {
+            settings.isLiquidGlassEnabled = enabled
+            host.view.layoutSubtreeIfNeeded()
+            #expect(selection.searchText == "App")
+            #expect(selection.isEditing)
+            #expect(selection.selectedIDs == [selectedID])
+            #expect(history.recordCount() == 2)
+        }
+    }
+}
+
+// MARK: - History and Settings
+
+extension ViewLayoutTests {
     @Test func reducingHistoryLimitOnlyDeletesAfterConfirmation() throws {
         let history = try HistoryService(modelContainer: makeInMemoryModelContainer())
         let preferences = HistoryPreferences(settingsService: settings, historyService: history)
@@ -177,19 +264,27 @@ struct ViewLayoutTests {
         #expect(!expanded)
     }
 
-    @Test func historyFitsAtMinimumSizeWithAndWithoutRecords() throws {
+    @Test(arguments: [AppLanguage.english, .japanese], [true, false])
+    func historyFitsAtMinimumSizeWithAndWithoutRecords(language: AppLanguage, glass: Bool) throws {
+        settings.appLanguage = language
+        settings.isLiquidGlassEnabled = glass
         let history = try HistoryService(modelContainer: makeInMemoryModelContainer())
         let view = HistoryListView(settingsService: settings, historyService: history)
         expectFits(view, width: 500, height: 400)
         history.addRecord(text: String(repeating: "長い行", count: 100), languages: ["ja"])
         expectFits(view, width: 500, height: 400)
-        let record = try #require(history.recentRecords.first)
-        for editing in [true, false] {
-            let row = HistoryRowView(
-                record: record, settingsService: settings, isCopied: false,
-                isEditing: editing, isSelected: editing, onCopy: {}, onDelete: {}
-            )
-            expectFits(row, width: 460, height: 150)
+        history.addRecord(text: "Another record", languages: ["en"])
+        let rows = view.rows(for: history.fetchAll())
+        // 一覧の遅延描画に依存せず、全文が収まる行と省略される行をどちらも検証する。
+        for record in rows.records {
+            expectFits(rows.row(for: record), width: 460, height: 150)
+        }
+        view.selection.toggleEditing()
+        rows.toggleAll()
+        expectFits(view, width: 500, height: 400)
+        #expect(view.selection.selectedIDs.count == 2)
+        for record in rows.records {
+            expectFits(rows.row(for: record), width: 460, height: 150)
         }
     }
 

@@ -61,7 +61,7 @@ struct CompletionStepView: View {
                     .resizable()
                     .scaledToFit()
                     .frame(width: 52, height: 52)
-                    .foregroundStyle(Color.green)
+                    .foregroundStyle(Color.success)
                     .accessibilityHidden(true)
 
                 Text(String(localized: "Setup Complete!", bundle: bundle, comment: "Completion step headline"))
@@ -85,7 +85,7 @@ struct CompletionStepView: View {
 
                             Text(step.description)
                                 .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.supportingText)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }

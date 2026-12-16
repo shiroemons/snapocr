@@ -27,7 +27,7 @@ extension WindowLifecycleTests {
     @Test func defaultToastAppearsWithoutTakingKeyboardFocus() throws {
         let toast = ToastWindow()
         let keyWindow = NSApp.keyWindow
-        toast.showError(message: "SnapOCR Test")
+        toast.showError(message: "SnapOCR Test", settings: SettingsService(userDefaults: TestUserDefaults.make()))
         let window = try #require(toast.window)
         defer { window.close() }
         #expect(window.isVisible)
@@ -148,10 +148,13 @@ struct NotificationServiceTests {
         var announcements: [String] = []
         let toast = ToastWindow { _, title in announcements.append(title) }
         let service = NotificationService(toast: toast)
-        service.notifyFailure(message: "Test error")
+        settings.isLiquidGlassEnabled = false
+        service.notifyFailure(message: "Test error", settings: settings)
         let errorWindow = try #require(toast.window)
         let errorView = try #require(errorWindow.contentView as? NSHostingView<ToastContentView>)
         #expect(errorView.rootView.detail == nil)
+        #expect(errorView.rootView.settings === settings)
+        settings.isLiquidGlassEnabled = true
         settings.isToastEnabled = true
         let expected = String(repeating: "👨‍👩‍👧", count: 500)
         service.notifySuccess(text: expected + "extra", settings: settings)
@@ -162,6 +165,7 @@ struct NotificationServiceTests {
         #expect(window.level == .floating)
         #expect(window.frame.height <= 200)
         #expect(content.rootView.detail == expected)
+        #expect(content.rootView.settings === settings)
         #expect(announcements == ["Test error", "Copied to Clipboard"])
         // 表示時間に加えて、メインアクターの実行待ちとフェード完了までを含める。
         await waitUntil("トーストが消える", timeout: .seconds(15)) { toast.window == nil }

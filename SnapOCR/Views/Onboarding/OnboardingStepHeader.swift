@@ -29,7 +29,7 @@ struct OnboardingStepHeader: View {
 
                 Text(description)
                     .font(.body)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.supportingText)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }

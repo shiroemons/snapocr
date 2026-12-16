@@ -122,14 +122,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 localized: "History is unavailable. New captures will not be saved.",
                 bundle: settingsService.localizationBundle,
                 comment: "Error when neither persistent nor in-memory history can be opened"
-            ))
+            ), settings: settingsService)
             return
         }
         toast.showError(message: String(
             localized: "History could not be loaded. New captures will be lost when you quit.",
             bundle: settingsService.localizationBundle,
             comment: "Error message when the history store cannot be opened"
-        ))
+        ), settings: settingsService)
     }
 
     // MARK: - Onboarding Window

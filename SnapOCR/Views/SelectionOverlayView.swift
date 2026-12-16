@@ -5,6 +5,7 @@
 
 import AppKit
 import Carbon.HIToolbox
+import SwiftUI
 
 nonisolated private enum Constants {
     static let backgroundAlpha: CGFloat = 0.01
@@ -23,6 +24,7 @@ nonisolated private enum Constants {
 }
 
 final class SelectionOverlayView: NSView {
+    var settings: SettingsService?
     var onSelectionCompleted: ((CGRect) -> Void)?
     var onSelectionCancelled: (() -> Void)?
 
@@ -36,6 +38,7 @@ final class SelectionOverlayView: NSView {
 
     private var cachedCursor: NSCursor?
     private var cachedLabel = (0, 0)
+    private var cachedMaterial = ControlMaterial.standard
 
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for _: NSEvent?) -> Bool { true }
@@ -65,12 +68,12 @@ final class SelectionOverlayView: NSView {
     }
 
     /// クロスヘア + 座標テキストを含む動的カーソルを生成
-    func makeCursorWithLabel() -> NSCursor {
+    func makeCursorWithLabel(material: ControlMaterial = .standard) -> NSCursor {
         // Retina の端数移動や画面外へのドラッグで表示値が変わらない間は描画し直さない。
         let label = currentRect.isEmpty
             ? (Int(mouseLocation.x), Int(bounds.height - mouseLocation.y))
             : (Int(currentRect.width), Int(currentRect.height))
-        if let cachedCursor, cachedLabel == label { return cachedCursor }
+        if let cachedCursor, cachedLabel == label, cachedMaterial == material { return cachedCursor }
 
         let line1 = label.0.formatted(.number)
         let line2 = label.1.formatted(.number)
@@ -86,16 +89,27 @@ final class SelectionOverlayView: NSView {
         let imageHeight = crossSize + textOffset + textHeight * 2
         let crossCenterX = halfCross
         let crossCenterY = imageHeight - halfCross
-        let textX = crossCenterX + Constants.cursorCircleRadius + 2
+        let showsBadge = material != .standard
+        let textX = crossCenterX + Constants.cursorCircleRadius + (showsBadge ? 6 : 2)
         let text1Y = crossCenterY - textOffset - textHeight
         let text2Y = text1Y - textHeight
 
         // NSImage の描画ハンドラは任意のタイミングとスレッドで呼ばれ得る（NSImage.h）。
         // MainActor の分離を前提にしないよう @Sendable で非分離にし、作成時点の値だけを使う
         let imageSize = NSSize(width: imageWidth, height: imageHeight)
+        let badgeAlpha: CGFloat = material == .glass ? 0.80 : 1
         let image = NSImage(size: imageSize, flipped: false) { @Sendable _ in
             Self.drawCrosshairSymbol(centerX: crossCenterX, centerY: crossCenterY, halfSize: halfCross)
-            for outlined in [true, false] {
+            // 選択範囲の画素には触れず、カーソル内の数値だけに下地を付ける。
+            if showsBadge {
+                let rect = NSRect(x: textX - 3, y: text2Y - 2, width: maxTextWidth + 6, height: textHeight * 2 + 4)
+                let badge = NSBezierPath(roundedRect: rect, xRadius: 5, yRadius: 5)
+                NSColor.white.withAlphaComponent(badgeAlpha).setFill()
+                badge.fill()
+                NSColor.black.withAlphaComponent(0.5).setStroke()
+                badge.stroke()
+            }
+            for outlined in showsBadge ? [false] : [true, false] {
                 Self.labelString(line1, outlined: outlined).draw(at: NSPoint(x: textX, y: text1Y))
                 Self.labelString(line2, outlined: outlined).draw(at: NSPoint(x: textX, y: text2Y))
             }
@@ -103,6 +117,7 @@ final class SelectionOverlayView: NSView {
         }
 
         cachedLabel = label
+        cachedMaterial = material
         let cursor = NSCursor(image: image, hotSpot: NSPoint(x: crossCenterX, y: imageHeight - crossCenterY))
         cachedCursor = cursor
         return cursor
@@ -250,7 +265,13 @@ final class SelectionOverlayView: NSView {
     }
 
     func refreshCursor() {
-        makeCursorWithLabel().set()
+        let workspace = NSWorkspace.shared
+        let material = ControlMaterial(
+            glassEnabled: settings?.isLiquidGlassEnabled == true,
+            reduceTransparency: workspace.accessibilityDisplayShouldReduceTransparency,
+            contrast: workspace.accessibilityDisplayShouldIncreaseContrast ? .increased : .standard
+        )
+        makeCursorWithLabel(material: material).set()
     }
 
     func stopCursorTimer() {

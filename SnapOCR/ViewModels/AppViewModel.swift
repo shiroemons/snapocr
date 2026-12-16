@@ -161,7 +161,7 @@ final class AppViewModel {
 
         do {
             Self.logger.info("Starting region selection")
-            guard let selection = await regionSelector.selectRegion() else {
+            guard let selection = await regionSelector.selectRegion(settings: settingsService) else {
                 Self.logger.info("Region selection cancelled by user")
                 return
             }
@@ -240,6 +240,6 @@ final class AppViewModel {
     }
 
     private func reportFailure(_ message: String) {
-        notificationService.notifyFailure(message: message)
+        notificationService.notifyFailure(message: message, settings: settingsService)
     }
 }

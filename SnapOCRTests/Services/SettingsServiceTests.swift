@@ -24,6 +24,7 @@ struct SettingsServiceTests {
         let service = makeService()
         #expect(service.appearanceMode == .system)
         #expect(service.appLanguage == .system)
+        #expect(service.isLiquidGlassEnabled)
     }
 
     @Test func defaultOCRLanguages() {

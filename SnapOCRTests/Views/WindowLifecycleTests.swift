@@ -108,7 +108,111 @@ struct WindowLifecycleTests {
         #expect(!settings.hasCompletedOnboarding)
         #expect(history.recordCount() == 1)
     }
+}
 
+// MARK: - Liquid Glass
+
+extension WindowLifecycleTests {
+    private func blendsBehindWindow(_ view: NSView) -> Bool {
+        if let effect = view as? NSVisualEffectView, effect.blendingMode == .behindWindow,
+           effect.material == .underWindowBackground {
+            return true
+        }
+        return view.subviews.contains { blendsBehindWindow($0) }
+    }
+
+    @Test func settingsShareTheTitleBarBackgroundUnlessOpacityIsRequired() async {
+        // 実行環境が常に不透明表示でも、同じウィンドウで透過と解除の両方を検証する。
+        let host = NSHostingView(rootView: WindowBackground(material: .standard, isSettingsWindow: true))
+        let window = NSWindow(
+            contentRect: CGRect(x: 0, y: 0, width: 500, height: 400),
+            styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = host
+        let layout = window.contentLayoutRect
+        for material in [ControlMaterial.standard, .glass, .standard, .opaque, .standard, .glass, .opaque] {
+            window.appearance = NSAppearance(named: material == .opaque ? .darkAqua : .aqua)
+            host.rootView = WindowBackground(material: material, isSettingsWindow: true)
+            let shared = material != .opaque
+            let glass = material == .glass
+            await waitUntil("背景に合わせてタイトルバーの透過と区切り線を切り替える") {
+                host.layoutSubtreeIfNeeded()
+                return window.styleMask.contains(.fullSizeContentView)
+                    && window.titlebarAppearsTransparent == shared
+                    && window.titlebarSeparatorStyle == (shared ? .none : .automatic)
+                    && window.isOpaque == !glass
+                    && blendsBehindWindow(host) == glass
+            }
+            #expect(window.alphaValue == 1)
+            #expect(window.backgroundColor.alphaComponent == (glass ? 0 : 1))
+            #expect(window.contentLayoutRect == layout)
+            #expect(window.standardWindowButton(.zoomButton)?.isEnabled == false)
+            #expect(window.standardWindowButton(.miniaturizeButton)?.isEnabled == false)
+        }
+    }
+
+    @Test func glassPreservesOnboardingStepAndContentArea() async throws {
+        let welcome = OnboardingWindow(settingsService: settings, permissionService: permission)
+        let window = welcome.window
+        defer { window.close() }
+        let host = try #require(window.contentView as? NSHostingView<OnboardingContainerView>)
+        let layout = window.contentLayoutRect
+        host.rootView.flow.advance()
+        let workspace = NSWorkspace.shared
+        let opaque = workspace.accessibilityDisplayShouldReduceTransparency
+            || workspace.accessibilityDisplayShouldIncreaseContrast
+        for enabled in [false, true, false] {
+            settings.isLiquidGlassEnabled = enabled
+            let glass = enabled && !opaque
+            await waitUntil("初期設定の背景とタイトルバーに外観を反映") {
+                host.layoutSubtreeIfNeeded()
+                return window.styleMask.contains(.fullSizeContentView)
+                    && window.titlebarAppearsTransparent == glass
+                    && window.isOpaque == !glass
+                    && blendsBehindWindow(host) == glass
+            }
+            #expect(window.contentLayoutRect == layout)
+            #expect(host.rootView.flow.step == .permission)
+            #expect(!settings.hasCompletedOnboarding)
+        }
+    }
+
+    @Test func glassExtendsBehindHistoryTitleWithoutMovingContent() async throws {
+        settings.appLanguage = .english
+        let history = try HistoryService(modelContainer: makeInMemoryModelContainer())
+        let list = HistoryWindow(settingsService: settings, historyService: history)
+        let window = list.window
+        defer { window.close() }
+        let host = try #require(window.contentView)
+        let workspace = NSWorkspace.shared
+        let opaque = workspace.accessibilityDisplayShouldReduceTransparency
+            || workspace.accessibilityDisplayShouldIncreaseContrast
+        let layout = window.contentLayoutRect
+        for enabled in [true, false, true] {
+            settings.isLiquidGlassEnabled = enabled
+            let glass = enabled && !opaque
+            await waitUntil("履歴のタイトルバーに外観を反映") {
+                host.layoutSubtreeIfNeeded()
+                return window.styleMask.contains(.fullSizeContentView)
+                    && window.titlebarAppearsTransparent == glass
+                    && window.titlebarSeparatorStyle == (glass ? .none : .automatic)
+                    && window.isOpaque == !glass
+                    && blendsBehindWindow(host) == glass
+            }
+            #expect(window.alphaValue == 1)
+            #expect(window.backgroundColor.alphaComponent == (glass ? 0 : 1))
+            #expect(window.styleMask.contains([.titled, .closable, .resizable]))
+            #expect(window.contentLayoutRect == layout)
+            #expect(window.title == "OCR History")
+        }
+    }
+}
+
+// MARK: - Menu and application lifecycle
+
+extension WindowLifecycleTests {
     @Test func openingMenuRefreshesPermissionsAndAccessibleIcon() throws {
         let delegate = AppDelegate(
             defaults: TestUserDefaults.make(), permissionService: PermissionService { true },
@@ -204,13 +308,17 @@ struct WindowLifecycleTests {
         delegate.showHistoryWindow()
         #expect(delegate.historyWindow == nil)
         #expect(delegate.settingsService.isHistoryEnabled)
+        delegate.settingsService.settingsPane = .history
         let tabs = SettingsView(
             permissionService: delegate.permissionService, settingsService: delegate.settingsService,
             loginItemService: delegate.loginItemService, historyService: delegate.historyService,
             onShowOnboarding: delegate.showOnboarding, onShowHistory: delegate.showHistoryWindow,
             updater: delegate.updateService.updater
         )
+        #expect(tabs.panes == [.general, .ocr, .notifications, .updates])
+        #expect(tabs.selection.wrappedValue == .general)
         #expect(NSHostingView(rootView: tabs).fittingSize == CGSize(width: 800, height: 600))
+        #expect(delegate.settingsService.settingsPane == .history)
         #expect(attempts.count == 2)
     }
 

@@ -58,6 +58,7 @@ struct MenuBarFooterView: View {
                 label: String(localized: "Settings", bundle: bundle, comment: "Settings button in footer"),
                 action: windowAction(openSettings.callAsFunction)
             )
+            .keyboardShortcut(",", modifiers: .command)
 
             // メニューは onCheckForUpdates の呼び出し先で閉じる
             footerButton(
@@ -75,7 +76,7 @@ struct MenuBarFooterView: View {
 
             Text(Self.versionString)
                 .font(.caption2)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(Color.supportingText)
                 .monospacedDigit()
 
             Spacer()

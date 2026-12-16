@@ -66,6 +66,7 @@ struct HistoryListView: View {
                 rows(for: records)
             }
         }
+        .modifier(WindowBackdrop(settings: settingsService))
         .confirmationDialog(
             String(
                 localized: "Delete All History",
@@ -97,13 +98,15 @@ struct HistoryListView: View {
 
 extension HistoryListView {
     private func searchField(records: [CaptureRecord]) -> some View {
-        HStack(spacing: 0) {
+        let prompt = String(localized: "Search history...", bundle: bundle, comment: "History search placeholder")
+        return HStack(spacing: 0) {
             HStack {
                 Image(systemName: "magnifyingglass")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.accentColor)
                 TextField(
-                    String(localized: "Search history...", bundle: bundle, comment: "History search placeholder"),
-                    text: $selection.searchText
+                    prompt,
+                    text: $selection.searchText,
+                    prompt: Text(prompt).foregroundStyle(Color.supportingText)
                 )
                 .textFieldStyle(.plain)
                 if !searchText.isEmpty {
@@ -129,7 +132,7 @@ extension HistoryListView {
 
             editModeButton(records: records)
         }
-        .background(.bar)
+        .modifier(HistoryBarStyle())
     }
 
     private func editModeButton(records: [CaptureRecord]) -> some View {
@@ -141,7 +144,7 @@ extension HistoryListView {
             }
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.blue)
+        .foregroundStyle(Color.accentColor.mix(with: .primary, by: 0.7))
         // 編集中に全件が消えても編集モードを抜けられるよう、編集中は無効にしない
         .disabled(records.isEmpty && !isEditing)
         .frame(width: 60)
@@ -170,6 +173,7 @@ extension HistoryListView {
                 String(localized: "No History", bundle: bundle, comment: "Empty history title"),
                 systemImage: "clock.arrow.circlepath"
             )
+            .foregroundStyle(Color.primary)
         } description: {
             if searchText.isEmpty {
                 Text(
@@ -179,10 +183,12 @@ extension HistoryListView {
                         comment: "Empty history description"
                     )
                 )
+                .foregroundStyle(Color.supportingText)
             } else {
                 Text(
                     String(localized: "No results for \"\(searchText)\".", bundle: bundle, comment: "No search results")
                 )
+                .foregroundStyle(Color.supportingText)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -208,6 +214,7 @@ extension HistoryListView {
 /// 一覧の行番号と一括操作の対象は、同じ検索結果から決める。
 @MainActor
 struct HistoryRows: View {
+    @Environment(\.controlMaterial) private var material
     let records: [CaptureRecord]
     let selection: HistorySelection
     let settingsService: SettingsService
@@ -234,10 +241,16 @@ struct HistoryRows: View {
                             action: row.onDelete
                         )
                     }
+                    .listRowBackground(
+                        RoundedRectangle(cornerRadius: material == .glass ? 12 : 0)
+                            .fill(Color.accentColor.opacity(row.isSelected ? 0.12 : 0))
+                            .padding(.horizontal, material == .glass ? 8 : 0)
+                    )
                 }
                 .onDelete(perform: delete)
             }
             .listStyle(.inset)
+            .scrollContentBackground(material == .glass ? .hidden : .automatic)
 
             if selection.isEditing {
                 editingToolbar
@@ -279,7 +292,7 @@ struct HistoryRows: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(.bar)
+        .modifier(HistoryBarStyle())
     }
 
     private func selectAllButton(isAllSelected: Bool) -> some View {

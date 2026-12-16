@@ -13,7 +13,7 @@ struct PermissionStepView: View {
 
     private var bundle: Bundle { settingsService.localizationBundle }
     private var isGranted: Bool { permissionService.isScreenCapturePermitted }
-    private var statusColor: Color { isGranted ? .green : .orange }
+    private var statusColor: Color { isGranted ? .success : .orange }
 
     var body: some View {
         VStack(spacing: 24) {
@@ -55,7 +55,7 @@ struct PermissionStepView: View {
                 )
                 .font(.subheadline)
                 .fontWeight(.medium)
-                .foregroundStyle(statusColor)
+                .foregroundStyle(.primary)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
@@ -80,7 +80,7 @@ struct PermissionStepView: View {
                         )
                     }
                 }
-                .buttonStyle(.borderedProminent)
+                .modifier(PrimaryActionStyle())
                 .controlSize(.large)
             }
         }

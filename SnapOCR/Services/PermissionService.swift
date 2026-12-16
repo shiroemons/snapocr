@@ -52,15 +52,17 @@ final class PermissionService: PermissionServiceProtocol {
         }
     }
 
-    /// Begins periodic permission checks every 2 seconds.
-    func startMonitoring() {
+    /// メインループの負荷に左右されず監視の開始と停止を検証できるよう、タイマーの登録を分離する。
+    func startMonitoring(schedule: (Timer) -> Void = { RunLoop.main.add($0, forMode: .default) }) {
         guard monitorTimer == nil else { return }
         checkPermission()
-        monitorTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: 2.0, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.checkPermission()
             }
         }
+        monitorTimer = timer
+        schedule(timer)
         Self.logger.info("Permission monitoring started")
     }
 

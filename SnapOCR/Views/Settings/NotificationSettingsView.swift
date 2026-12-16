@@ -65,7 +65,7 @@ struct NotificationSettingsView: View {
                 )
             )
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.supportingText)
 
             if settingsService.isNotificationCenterEnabled, isAuthorizationDenied {
                 authorizationDeniedRow
@@ -91,7 +91,7 @@ struct NotificationSettingsView: View {
                 )
             )
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.supportingText)
         }
     }
 
@@ -180,7 +180,7 @@ struct NotificationSettingsView: View {
                 )
             )
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.supportingText)
         }
     }
 }

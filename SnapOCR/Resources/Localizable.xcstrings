@@ -1,6 +1,26 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Use Liquid Glass" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liquid Glass を使う"
+          }
+        }
+      }
+    },
+    "Use translucent backgrounds and controls throughout SnapOCR." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SnapOCR 全体で背景や操作ボタンに透明感を加えます。"
+          }
+        }
+      }
+    },
     "History key" : {
       "localizations" : {
         "ja" : {

@@ -55,12 +55,12 @@ struct NotificationService: NotificationServiceProtocol {
             sound(settings.completionSoundName)
         }
         if settings.isToastEnabled {
-            toast.show(text: text, bundle: settings.localizationBundle)
+            toast.show(text: text, settings: settings)
         }
     }
 
-    func notifyFailure(message: String) {
-        toast.showError(message: message)
+    func notifyFailure(message: String, settings: SettingsService) {
+        toast.showError(message: message, settings: settings)
     }
 
     // MARK: - Notification Center

@@ -100,7 +100,7 @@ struct UpdateSettingsView: View {
                         String(localized: "Last checked", bundle: bundle, comment: "Label for last update check date")
                     ) {
                         Text(lastUpdateCheckDate, style: .relative)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.supportingText)
                             .environment(\.locale, settingsService.locale)
                     }
                 }

@@ -35,7 +35,7 @@ struct HotkeyRecorderView: View {
                     comment: "Hint shown in the hotkey recorder when a key combination is rejected"
                 ))
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.supportingText)
             }
         }
         .onDisappear(perform: recorder.stopRecording)
@@ -95,7 +95,7 @@ struct HotkeyRecorderView: View {
         )
         .buttonStyle(.plain)
         .font(.system(size: 12))
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Color.supportingText)
         .accessibilityHint(String(
             localized: "Reset shortcut to default",
             bundle: bundle,

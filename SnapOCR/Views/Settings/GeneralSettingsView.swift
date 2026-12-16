@@ -27,7 +27,7 @@ struct GeneralSettingsView: View {
                             ? "checkmark.circle.fill"
                             : "exclamationmark.triangle.fill"
                     )
-                        .foregroundStyle(permissionService.isScreenCapturePermitted ? .green : .orange)
+                        .foregroundStyle(permissionService.isScreenCapturePermitted ? Color.success : .orange)
                         .accessibilityHidden(true)
                     Text(
                         permissionService.isScreenCapturePermitted
@@ -121,6 +121,16 @@ struct GeneralSettingsView: View {
                     }
                 }
                 .pickerStyle(.segmented)
+                // 選択中はダークモードでも白文字のため、背景用の色を濃くする。
+                .tint(.selectionFill)
+                Toggle(isOn: $settingsService.isLiquidGlassEnabled) {
+                    Text(String(localized: "Use Liquid Glass", bundle: bundle))
+                    Text(String(
+                        localized: "Use translucent backgrounds and controls throughout SnapOCR.",
+                        bundle: bundle
+                    ))
+                    .foregroundStyle(Color.supportingText)
+                }
                 Picker(
                     String(localized: "Language", bundle: bundle, comment: "Language picker label in General settings"),
                     selection: $settingsService.appLanguage

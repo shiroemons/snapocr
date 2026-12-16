@@ -37,7 +37,7 @@ struct HotkeyStepView: View {
                 )
                 .font(.subheadline)
                 .fontWeight(.semibold)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.supportingText)
 
                 HotkeyRecorderView(settingsService: settingsService)
             }
@@ -59,7 +59,7 @@ struct HotkeyStepView: View {
                 )
             )
             .font(.caption)
-            .foregroundStyle(.tertiary)
+            .foregroundStyle(Color.supportingText)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
         }

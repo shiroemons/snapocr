@@ -107,6 +107,7 @@ extension SelectionOverlayWindow {
 
     @MainActor
     static func selectRegion(
+        settings: SettingsService,
         present: @MainActor (SelectionOverlayWindow) -> Void = { $0.show() },
         currentScreen: () -> NSScreen? = {
             screen(at: NSEvent.mouseLocation, screens: NSScreen.screens, main: NSScreen.main)
@@ -117,6 +118,7 @@ extension SelectionOverlayWindow {
               let screenNumber = screen.cgDirectDisplayID else { return nil }
 
         let window = SelectionOverlayWindow(screen: screen)
+        window.overlayView.settings = settings
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 window.overlayView.onSelectionCompleted = { rect in

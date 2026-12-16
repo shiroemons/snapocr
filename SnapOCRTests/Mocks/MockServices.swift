@@ -97,7 +97,7 @@ final class MockNotificationService: NotificationServiceProtocol {
         lastNotifiedText = text
     }
 
-    func notifyFailure(message: String) {
+    func notifyFailure(message: String, settings _: SettingsService) {
         failureMessages.append(message)
     }
 }
@@ -114,7 +114,7 @@ final class MockRegionSelector: RegionSelectorProtocol {
 
     var isWaitingForSelection: Bool { continuation != nil }
 
-    func selectRegion() async -> SelectionResult? {
+    func selectRegion(settings _: SettingsService) async -> SelectionResult? {
         selectRegionCallCount += 1
         guard suspendsSelection else { return selectRegionResult }
         return await withCheckedContinuation { continuation = $0 }

@@ -11,7 +11,7 @@ import SwiftUI
 @MainActor
 struct RecentCapturesView: View {
     private static let textLineLimit = 5
-    private static let hoverBackgroundColor = Color.primary.opacity(0.08)
+    private static let hoverBackgroundColor = Color.accentColor.opacity(0.10)
 
     let settingsService: SettingsService
     let historyService: HistoryService
@@ -36,7 +36,7 @@ struct RecentCapturesView: View {
             Text(String(localized: "Recent Captures", bundle: bundle, comment: "Section header for recent captures"))
                 .font(.caption)
                 .fontWeight(.semibold)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.supportingText)
                 .padding(.horizontal, 12)
 
             // オフにしたのに消えていないと誤解されないよう、保存済みの履歴も出さない
@@ -85,7 +85,7 @@ struct RecentCapturesView: View {
             Spacer()
             Text(text)
                 .font(.caption)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(Color.supportingText)
             Spacer()
         }
         .padding(.vertical, 16)
@@ -100,7 +100,7 @@ struct RecentCapturesView: View {
                     let isCopied = copyFeedback.copiedRecordID == record.persistentModelID
                     HStack(spacing: 8) {
                         Image(systemName: isCopied ? "checkmark.circle.fill" : "doc.on.clipboard")
-                            .foregroundStyle(isCopied ? .green : .secondary)
+                            .foregroundStyle(isCopied ? Color.success : .secondary)
                             .frame(width: 14)
                             .font(.caption)
                             .accessibilityHidden(true)
@@ -116,7 +116,7 @@ struct RecentCapturesView: View {
 
                         RelativeTimeText(date: record.timestamp, locale: settingsService.locale)
                             .font(.caption2)
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(Color.supportingText)
                     }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 4)
@@ -156,7 +156,7 @@ struct RecentCapturesView: View {
             .padding(.vertical, 4)
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.blue)
+        .foregroundStyle(Color.accentColor)
         .onHover(perform: $isHoveringShowAll.setHover)
     }
 }
