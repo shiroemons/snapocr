@@ -147,7 +147,7 @@ extension ViewLayoutTests {
             let panel = Button("Capture") {}
                 .modifier(PrimaryActionStyle())
                 .environment(\.controlMaterial, material)
-                .background { PanelBackground(material: material) }
+                .background { ToastBackground(material: material) }
                 .environment(\.colorScheme, scheme)
             expectFits(panel, width: 320, height: 60)
             let capture = CaptureActionView(

@@ -18,6 +18,26 @@ private final class TestMenuApplication: MenuApplication, UpdateChecking {
 }
 
 extension WindowLifecycleTests {
+    @Test(arguments: [true, false])
+    func menuLeavesTopAndBottomMarginsTransparent(glass: Bool) throws {
+        let delegate = AppDelegate(
+            defaults: TestUserDefaults.make(), permissionService: PermissionService { true },
+            hotkeyService: MockHotkeyService()
+        ) { _ in try HistoryService(modelContainer: makeInMemoryModelContainer()) }
+        delegate.settingsService.isLiquidGlassEnabled = glass
+        delegate.settingsService.isHistoryEnabled = false
+        let menu = delegate.makeMenu()
+        delegate.menuNeedsUpdate(menu)
+        let panel = try #require(menu.items.first?.view as? NSHostingView<MenuBarPanelView>)
+        let image = try #require(ImageRenderer(content: panel.rootView).cgImage)
+        let bitmap = NSBitmapImageRep(cgImage: image)
+        let center = bitmap.pixelsWide / 2
+        for row in [1, bitmap.pixelsHigh - 2] {
+            let color = try #require(bitmap.colorAt(x: center, y: row))
+            #expect(color.alphaComponent == 0)
+        }
+    }
+
     @Test func menuInvokesCaptureUpdateAndQuitIndependently() async throws {
         let application = TestMenuApplication()
         var allowed = true
@@ -40,7 +60,7 @@ extension WindowLifecycleTests {
         defer { delegate.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification)) }
         delegate.settingsService.appLanguage = .english
         let menu = delegate.makeMenu(application: application, updater: application)
-        delegate.menuWillOpen(menu)
+        delegate.menuNeedsUpdate(menu)
         let host = try #require(menu.items.first?.view as? NSHostingView<MenuBarPanelView>)
         let panel = host.rootView
         panel.onCheckForUpdates()

@@ -230,10 +230,12 @@ extension WindowLifecycleTests {
         #expect(menu.delegate === delegate)
         #expect(menu.items.count == 1)
         #expect(panel.frame.width == MenuBarPanelView.panelWidth)
-        delegate.menuWillOpen(menu)
+        let heightWithWarning = panel.frame.height
+        delegate.menuNeedsUpdate(menu)
         #expect(delegate.permissionService.isScreenCapturePermitted)
         #expect(delegate.makeStatusItemIcon()?.accessibilityDescription == "SnapOCR")
         #expect(menu.items.first?.view === panel)
+        #expect(panel.frame.height < heightWithWarning)
         #expect(panel.frame.height > 0)
     }
 

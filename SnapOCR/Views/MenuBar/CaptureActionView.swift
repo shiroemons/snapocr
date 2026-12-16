@@ -54,7 +54,6 @@ struct CaptureActionView: View {
                 comment: "Hotkey label shown below capture button"
             ))
                 .font(.caption2)
-                .foregroundStyle(Color.supportingText)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -64,14 +63,16 @@ struct CaptureActionView: View {
 
 private struct CaptureButtonStyle: ViewModifier {
     @Environment(\.controlMaterial) private var material
+    @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
         if material == .glass {
             // キーウィンドウにならないメニューでも有効なラベルが淡くならないよう、背景にだけガラスを適用する。
+            let glass = scheme == .dark ? Glass.regular.tint(.black.opacity(0.2)) : .regular
             content.buttonStyle(.plain)
-                .glassEffect(.regular.interactive(), in: .capsule)
+                .glassEffect(glass.interactive(), in: .capsule)
         } else {
-            content.buttonStyle(.borderedProminent)
+            content.buttonStyle(.borderedProminent).tint(.selectionFill).foregroundStyle(.white)
         }
     }
 }

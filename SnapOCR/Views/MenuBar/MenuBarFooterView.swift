@@ -76,7 +76,6 @@ struct MenuBarFooterView: View {
 
             Text(Self.versionString)
                 .font(.caption2)
-                .foregroundStyle(Color.supportingText)
                 .monospacedDigit()
 
             Spacer()
@@ -109,7 +108,7 @@ struct MenuBarFooterView: View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .font(.body)
-                .foregroundStyle(hoveredButton == id ? .primary : .secondary)
+                .opacity(hoveredButton == id ? 1 : 0.85)
         }
         .buttonStyle(.plain)
         .onHover(perform: $hoveredButton.hoverAction(for: id))

@@ -54,8 +54,7 @@ struct PrimaryActionStyle: ViewModifier {
     }
 }
 
-// メニューや通知の外枠はホストに任せ、アプリが描く領域内だけで明暗を整える。
-struct PanelBackground: View {
+struct ToastBackground: View {
     let material: ControlMaterial
     @Environment(\.colorScheme) private var scheme
 
