@@ -17,9 +17,30 @@ struct HistoryRowView: View {
 
     private var bundle: Bundle { settingsService.localizationBundle }
 
-    @State private var isExpanded = false
-    @State private var isTruncated = false
-    @State private var isHoveringDelete = false
+    @State private var isExpanded: Bool
+    @State private var isTruncated: Bool
+    @State private var isHoveringDelete: Bool
+
+    init(
+        record: CaptureRecord,
+        settingsService: SettingsService,
+        isCopied: Bool,
+        isEditing: Bool,
+        isSelected: Bool,
+        onCopy: @escaping () -> Void,
+        onDelete: @escaping () -> Void
+    ) {
+        self.record = record
+        self.settingsService = settingsService
+        self.isCopied = isCopied
+        self.isEditing = isEditing
+        self.isSelected = isSelected
+        self.onCopy = onCopy
+        self.onDelete = onDelete
+        isExpanded = false
+        isTruncated = false
+        isHoveringDelete = false
+    }
 
     var body: some View {
         HStack(alignment: .center, spacing: 8) {

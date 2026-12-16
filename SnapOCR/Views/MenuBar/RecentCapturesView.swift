@@ -19,9 +19,17 @@ struct RecentCapturesView: View {
 
     private var bundle: Bundle { settingsService.localizationBundle }
 
-    @State private var copyFeedback = CopyFeedback()
+    @State private var copyFeedback: CopyFeedback
     @State private var hoveredRecordID: PersistentIdentifier?
-    @State private var isHoveringShowAll = false
+    @State private var isHoveringShowAll: Bool
+
+    init(settingsService: SettingsService, historyService: HistoryService, onShowHistory: @escaping () -> Void) {
+        self.settingsService = settingsService
+        self.historyService = historyService
+        self.onShowHistory = onShowHistory
+        copyFeedback = CopyFeedback()
+        isHoveringShowAll = false
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {

@@ -65,6 +65,7 @@ struct WindowLifecycleTests {
         preferences.locked = false
         await waitUntil("認証後の解除") { !preferences.locked }
         #expect(!SettingsService(userDefaults: defaults).locksHistory)
+        #expect(NSHostingView(rootView: menu).fittingSize.height > size.height)
     }
 
     @Test func completingSetupClosesTheWindowAndPersistsCompletion() throws {
