@@ -9,8 +9,8 @@ enum ControlMaterial {
     case glass
     case opaque
 
-    init(glassEnabled: Bool, reduceTransparency: Bool) {
-        if reduceTransparency {
+    init(glassEnabled: Bool, reduceTransparency: Bool, contrast: ColorSchemeContrast) {
+        if reduceTransparency || contrast == .increased {
             self = .opaque
         } else {
             self = glassEnabled ? .glass : .standard

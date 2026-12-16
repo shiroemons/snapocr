@@ -118,13 +118,19 @@ struct ViewLayoutTests {
 
 extension ViewLayoutTests {
     @Test(arguments: [
-        (true, false, ControlMaterial.glass),
-        (false, false, .standard),
-        (true, true, .opaque),
-        (false, true, .opaque)
+        (true, false, ColorSchemeContrast.standard, ControlMaterial.glass),
+        (false, false, .standard, .standard),
+        (true, true, .standard, .opaque),
+        (false, true, .standard, .opaque),
+        (true, false, .increased, .opaque),
+        (false, false, .increased, .opaque),
+        (true, true, .increased, .opaque),
+        (false, true, .increased, .opaque)
     ])
-    func controlMaterialRespectsReduceTransparency(glass: Bool, reduce: Bool, expected: ControlMaterial) {
-        let material = ControlMaterial(glassEnabled: glass, reduceTransparency: reduce)
+    func controlMaterialRespectsAccessibilitySettings(
+        glass: Bool, reduce: Bool, contrast: ColorSchemeContrast, expected: ControlMaterial
+    ) {
+        let material = ControlMaterial(glassEnabled: glass, reduceTransparency: reduce, contrast: contrast)
         #expect(material == expected)
         expectFits(WindowBackground(material: material))
         expectFits(material.settingsAction(Button("Show All History") {}))

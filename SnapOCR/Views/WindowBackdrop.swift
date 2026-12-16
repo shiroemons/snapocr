@@ -9,15 +9,12 @@ struct WindowBackdrop: ViewModifier {
     func body(content: Content) -> some View {
         let material = ControlMaterial(
             glassEnabled: settings.isLiquidGlassEnabled,
-            reduceTransparency: reduceTransparency || contrast == .increased
+            reduceTransparency: reduceTransparency,
+            contrast: contrast
         )
         content
             .environment(\.controlMaterial, material)
-            .background {
-                WindowBackground(material: material)
-                    .ignoresSafeArea(.container, edges: .top)
-                    .background { TitleBarBackground(isGlass: material == .glass) }
-            }
+            .background { WindowBackground(material: material) }
     }
 }
 
@@ -105,5 +102,7 @@ struct WindowBackground: View {
                     Color.clear
                 }
             }
+            .ignoresSafeArea(.container, edges: .top)
+            .background { TitleBarBackground(isGlass: material == .glass) }
     }
 }

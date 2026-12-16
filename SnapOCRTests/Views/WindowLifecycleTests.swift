@@ -109,6 +109,28 @@ struct WindowLifecycleTests {
         #expect(history.recordCount() == 1)
     }
 
+    @Test func titleBarFollowsMaterialChangesInTheSameWindow() async {
+        // 実行環境が常に不透明表示でも、同じウィンドウで透過と解除の両方を検証する。
+        let host = NSHostingView(rootView: WindowBackground(material: .standard))
+        let window = NSWindow(
+            contentRect: CGRect(x: 0, y: 0, width: 500, height: 400),
+            styleMask: [.titled, .closable], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = host
+        for material in [ControlMaterial.standard, .glass, .opaque, .glass, .standard] {
+            host.rootView = WindowBackground(material: material)
+            let glass = material == .glass
+            await waitUntil("背景に合わせてタイトルバーの透過と区切り線を切り替える") {
+                host.layoutSubtreeIfNeeded()
+                return window.styleMask.contains(.fullSizeContentView)
+                    && window.titlebarAppearsTransparent == glass
+                    && window.titlebarSeparatorStyle == (glass ? .none : .automatic)
+            }
+        }
+    }
+
     @Test func glassExtendsBehindHistoryTitleWithoutMovingContent() async throws {
         settings.appLanguage = .english
         let history = try HistoryService(modelContainer: makeInMemoryModelContainer())
