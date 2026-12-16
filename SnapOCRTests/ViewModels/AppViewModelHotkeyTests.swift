@@ -84,7 +84,7 @@ struct AppViewModelHotkeyTests {
         #expect(env.settings.hotkeyModifiers == previous.modifiers)
         #expect(env.hotkey.isRegistered)
         #expect(env.notification.failureMessages == [
-            "The shortcut ⌃⇧K could not be registered. The previous shortcut is still active.",
+            "The shortcut ⌃⇧K could not be registered. The previous shortcut is still active."
         ])
     }
 

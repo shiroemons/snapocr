@@ -12,9 +12,9 @@ final class MockOCRService: OCRServiceProtocol {
     var onRecognize: (() -> Void)?
     private(set) var recognizeTextCallCount = 0
     private(set) var lastRecognizeImage: CGImage?
-    private(set) var lastRecognizeLanguages: [String]?
+    private(set) var lastRecognizeLanguages: [String] = []
 
-    func recognizeText(from image: CGImage, languages: [String]) async throws -> String {
+    func recognizeText(from image: CGImage, languages: [String]) throws -> String {
         recognizeTextCallCount += 1
         lastRecognizeImage = image
         lastRecognizeLanguages = languages
@@ -45,7 +45,7 @@ final class MockCaptureService: CaptureServiceProtocol {
         displayID: CGDirectDisplayID,
         screenSize: CGSize,
         scaleFactor: CGFloat
-    ) async throws -> CGImage {
+    ) throws -> CGImage {
         captureRegionCallCount += 1
         lastArguments = Arguments(rect: rect, displayID: displayID, screenSize: screenSize, scaleFactor: scaleFactor)
         if let captureRegionError { throw captureRegionError }

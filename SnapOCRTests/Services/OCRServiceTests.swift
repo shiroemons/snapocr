@@ -14,7 +14,7 @@ struct OCRServiceTests {
                 .font: NSFont.systemFont(ofSize: 90, weight: .medium),
                 .foregroundColor: NSColor.black
             ]
-            NSString(string: "Hello World").draw(at: CGPoint(x: 170, y: 60), withAttributes: attributes)
+            "Hello World".draw(at: CGPoint(x: 170, y: 60), withAttributes: attributes)
             return true
         }
         let input = try #require(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
