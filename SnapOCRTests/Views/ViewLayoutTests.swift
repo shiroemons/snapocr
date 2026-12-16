@@ -37,10 +37,10 @@ struct ViewLayoutTests {
         let screenAccess = PermissionService { granted }
         defer { screenAccess.stopMonitoring() }
         var completed = false
-        let welcome = OnboardingContainerView(settingsService: settings, permissionService: screenAccess) {
+        let flow = OnboardingFlow()
+        let welcome = OnboardingContainerView(settingsService: settings, permissionService: screenAccess, flow: flow) {
             completed = true
         }
-        let flow = welcome.flow
         flow.retreat()
         #expect(flow.step == .welcome)
         expectFits(welcome, width: 500, height: 500)
