@@ -100,9 +100,9 @@ struct HistoryServiceTests {
 
     @Test func recentRecordsAreLoadedFromExistingStore() throws {
         let container = try makeInMemoryModelContainer()
-        addRecords(2, to: HistoryService(modelContainer: container))
+        addRecords(2, to: try HistoryService(modelContainer: container))
 
-        let reopened = HistoryService(modelContainer: container)
+        let reopened = try HistoryService(modelContainer: container)
 
         #expect(reopened.recentRecords.map(\.text) == ["Record 1", "Record 0"])
     }

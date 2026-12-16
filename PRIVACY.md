@@ -46,10 +46,14 @@ SnapOCR requires the following macOS permissions:
 
 SnapOCR runs in the App Sandbox and keeps its data in its sandbox container:
 
-- **OCR history**: `~/Library/Containers/com.shiroemons.snapocr/Data/Library/Application Support/default.store`. This is a plain SQLite database and is not encrypted. History is on by default. Turning it off stops saving new results, and you can choose to delete the existing history when you do
+- **OCR history**: `~/Library/Containers/com.shiroemons.snapocr/Data/Library/Application Support/default.store`. SnapOCR encrypts each OCR text entry using AES-256-GCM. Timestamps and language codes remain readable. History is on by default. Turning it off stops saving new results, and you can choose to delete the existing history when you do
 - **Settings**: `~/Library/Containers/com.shiroemons.snapocr/Data/Library/Preferences/com.shiroemons.snapocr.plist`
 
 SnapOCR itself never transmits this data. See [Clipboard](#clipboard) for how copied text can leave the app.
+
+The encryption key is stored separately in the macOS Keychain. Keep it when restoring or transferring the database. Losing the key makes encrypted history unreadable. If the history store or key cannot be opened at startup, SnapOCR warns you and keeps new history in memory until you quit. Restore access and restart to retry.
+
+SnapOCR encrypts existing sandbox entries when it first opens the old store successfully. Migration and deletion cannot guarantee removal of previous plaintext from SQLite journals, unused disk space or backups. Search runs on decrypted text in memory.
 
 ### Versions 1.0.0 and earlier
 
@@ -58,7 +62,7 @@ Versions 1.0.0 and earlier ran without the App Sandbox and saved history to `~/L
 ## Data Deletion
 
 - You can clear OCR history from Settings. This does not clear your clipboard, clipboard manager or previously delivered notifications
-- Moving the app to the Trash does not remove its sandbox container. To remove the data, run `brew uninstall --cask --zap snapocr` or delete `~/Library/Containers/com.shiroemons.snapocr` manually
+- Moving the app to the Trash does not remove its sandbox container. To remove the data, run `brew uninstall --cask --zap snapocr` or delete `~/Library/Containers/com.shiroemons.snapocr` manually. The Keychain item (`com.shiroemons.snapocr.history`) remains separate. Remove it only if you will never need to restore encrypted history
 
 ## Open Source
 

@@ -3,6 +3,7 @@
 //  SnapOCR
 //
 
+import CryptoKit
 import Foundation
 import Observation
 import os
@@ -19,13 +20,36 @@ final class HistoryService {
     /// Retained to prevent deallocation; ModelContext does not strongly reference its container.
     private let modelContainer: ModelContainer
     private let modelContext: ModelContext
+    private let key: SymmetricKey
+    private static let sessionKey = SymmetricKey(size: .bits256)
 
     private(set) var recentRecords: [CaptureRecord] = []
 
-    init(modelContainer: ModelContainer) {
+    init(
+        modelContainer: ModelContainer,
+        keyProvider: @MainActor (Bool) throws -> SymmetricKey = HistoryKey.load
+    ) throws {
         self.modelContainer = modelContainer
-        self.modelContext = ModelContext(modelContainer)
-        refreshRecentRecords()
+        let context = ModelContext(modelContainer)
+        self.modelContext = context
+        var encrypted = Self.newestFirstDescriptor()
+        encrypted.predicate = #Predicate { $0.ciphertext != nil }
+        encrypted.fetchLimit = 1
+        let sample = try context.fetch(encrypted).first
+        if modelContainer.configurations.allSatisfy(\.isStoredInMemoryOnly) {
+            key = Self.sessionKey
+        } else {
+            key = try keyProvider(sample == nil)
+        }
+        // 移行途中の失敗で一部だけ平文が消えないよう、全件の暗号化を済ませてから一度だけ保存する。
+        let legacy = FetchDescriptor<CaptureRecord>(predicate: #Predicate { $0.ciphertext == nil })
+        let pending = try context.fetch(legacy)
+        guard sample == nil || pending.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
+        for record in pending {
+            try record.encrypt(using: key)
+        }
+        if context.hasChanges { try context.save() }
+        recentRecords = try readRecords(limit: Self.recentRecordsLimit)
     }
 
     // MARK: - Create
@@ -45,6 +69,12 @@ final class HistoryService {
             timestamp: timestamp,
             recognizedLanguages: languages
         )
+        do {
+            try record.encrypt(using: key)
+        } catch {
+            Self.logger.error("Failed to encrypt history record")
+            return
+        }
         modelContext.insert(record)
         guard saveContext() else { return }
         if let maxCount {
@@ -58,16 +88,12 @@ final class HistoryService {
     func fetchAll(searchText: String = "") -> [CaptureRecord] {
         // 変更のたびに差し替わる recentRecords を読み、呼び出し元の SwiftUI ビューが履歴の変更で再評価されるようにする
         _ = recentRecords
-        var descriptor = Self.newestFirstDescriptor()
-        if !searchText.isEmpty {
-            descriptor.predicate = #Predicate<CaptureRecord> {
-                $0.text.localizedStandardContains(searchText)
-            }
-        }
         do {
-            return try modelContext.fetch(descriptor)
+            let records = try readRecords()
+            guard !searchText.isEmpty else { return records }
+            return records.filter { $0.text.localizedStandardContains(searchText) }
         } catch {
-            Self.logger.error("Failed to fetch records: \(error.localizedDescription)")
+            Self.logger.error("Failed to read history: \(error.localizedDescription, privacy: .private)")
             return []
         }
     }
@@ -140,11 +166,19 @@ final class HistoryService {
         return saveContext()
     }
 
-    private func refreshRecentRecords() {
+    private func readRecords(limit: Int? = nil) throws -> [CaptureRecord] {
         var descriptor = Self.newestFirstDescriptor()
-        descriptor.fetchLimit = Self.recentRecordsLimit
+        descriptor.fetchLimit = limit
+        let records = try modelContext.fetch(descriptor)
+        for record in records where record.text.isEmpty {
+            try record.unlock(using: key)
+        }
+        return records
+    }
+
+    private func refreshRecentRecords() {
         do {
-            recentRecords = try modelContext.fetch(descriptor)
+            recentRecords = try readRecords(limit: Self.recentRecordsLimit)
         } catch {
             Self.logger.error("Failed to refresh recent records: \(error.localizedDescription)")
             recentRecords = []
