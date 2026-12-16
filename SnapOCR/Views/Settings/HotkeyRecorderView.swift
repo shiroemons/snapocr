@@ -4,17 +4,19 @@ import SwiftUI
 
 @MainActor
 struct HotkeyRecorderView: View {
-    let settingsService: SettingsService
+    @State private var recorder: HotkeyRecorder
 
+    init(settingsService: SettingsService) {
+        self.init(recorder: HotkeyRecorder(settingsService: settingsService))
+    }
+
+    init(recorder: HotkeyRecorder) {
+        _recorder = State(initialValue: recorder)
+    }
+
+    private var settingsService: SettingsService { recorder.settingsService }
     private var bundle: Bundle { settingsService.localizationBundle }
-
-    // MARK: - Recording state
-
-    @State private var isRecording = false
-    @State private var pendingModifiers: UInt32 = 0
-    @State private var showsInvalidShortcutHint = false
-    // NSEvent.addLocalMonitorForEvents returns an opaque Any? token managed by AppKit.
-    @State private var eventMonitor: Any?
+    private var isRecording: Bool { recorder.isRecording }
 
     // MARK: - Body
 
@@ -26,7 +28,7 @@ struct HotkeyRecorderView: View {
                     resetButton
                 }
             }
-            if showsInvalidShortcutHint {
+            if recorder.showsInvalidShortcutHint {
                 Text(String(
                     localized: "Use a shortcut that includes ⌃, or ⌘ with another modifier.",
                     bundle: bundle,
@@ -36,20 +38,18 @@ struct HotkeyRecorderView: View {
                 .foregroundStyle(.secondary)
             }
         }
-        .onDisappear {
-            stopRecording()
-        }
+        .onDisappear(perform: recorder.stopRecording)
         // 記録中は実際のホットキーが外れているので、別のウィンドウへ移ったまま残さない。
         // ビューを残したままウィンドウを閉じると onDisappear は来ないが、この通知は届く
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in
-            stopRecording()
+            recorder.stopRecording()
         }
     }
 
     // MARK: - Subviews
 
     private var recordButton: some View {
-        Button(action: toggleRecording) {
+        Button(action: recorder.toggleRecording) {
             Text(buttonLabel)
                 .font(.system(size: 13, weight: .medium, design: .monospaced))
                 .foregroundStyle(isRecording ? Color.accentColor : .primary)
@@ -89,12 +89,10 @@ struct HotkeyRecorderView: View {
     }
 
     private var resetButton: some View {
-        Button(String(localized: "Reset to Default", bundle: bundle, comment: "Button to restore the default hotkey")) {
-            applyHotkey(
-                keyCode: SettingsService.defaultHotkeyKeyCode,
-                modifiers: SettingsService.defaultHotkeyModifiers
-            )
-        }
+        Button(
+            String(localized: "Reset to Default", bundle: bundle, comment: "Button to restore the default hotkey"),
+            action: recorder.reset
+        )
         .buttonStyle(.plain)
         .font(.system(size: 12))
         .foregroundStyle(.secondary)
@@ -109,8 +107,8 @@ struct HotkeyRecorderView: View {
 
     private var buttonLabel: String {
         if isRecording {
-            if pendingModifiers != 0 {
-                return KeyCodeMapping.modifierString(for: pendingModifiers)
+            if recorder.pendingModifiers != 0 {
+                return KeyCodeMapping.modifierString(for: recorder.pendingModifiers)
             }
             return String(
                 localized: "Type shortcut...",
@@ -125,10 +123,30 @@ struct HotkeyRecorderView: View {
         settingsService.hotkeyKeyCode != SettingsService.defaultHotkeyKeyCode
             || settingsService.hotkeyModifiers != SettingsService.defaultHotkeyModifiers
     }
+}
 
-    // MARK: - Recording lifecycle
+@MainActor
+@Observable
+final class HotkeyRecorder {
+    let settingsService: SettingsService
+    private(set) var isRecording = false
+    private(set) var pendingModifiers: UInt32 = 0
+    private(set) var showsInvalidShortcutHint = false
+    @ObservationIgnored private var eventMonitor: Any?
 
-    private func toggleRecording() {
+    init(settingsService: SettingsService) {
+        self.settingsService = settingsService
+    }
+
+    isolated deinit {
+        stopRecording()
+    }
+
+    func reset() {
+        applyHotkey(keyCode: SettingsService.defaultHotkeyKeyCode, modifiers: SettingsService.defaultHotkeyModifiers)
+    }
+
+    func toggleRecording() {
         if isRecording {
             stopRecording()
         } else {
@@ -137,18 +155,20 @@ struct HotkeyRecorderView: View {
     }
 
     private func startRecording() {
+        guard !settingsService.isRecordingHotkey else { return }
         isRecording = true
         settingsService.isRecordingHotkey = true
 
         // 取消の直後に処理待ちのキーが適用されないよう、Task を挟まず同期で処理する
-        eventMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { event in
-            MainActor.assumeIsolated { handleEvent(event) }
+        eventMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] event in
+            guard let self else { return event }
+            MainActor.assumeIsolated { self.handleEvent(event) }
             return nil
         }
     }
 
     /// 記録していないときは何もしない。別の場所に表示された記録中のレコーダーの状態を消さないため。
-    private func stopRecording() {
+    func stopRecording() {
         guard isRecording else { return }
         if let eventMonitor {
             NSEvent.removeMonitor(eventMonitor)
@@ -160,7 +180,7 @@ struct HotkeyRecorderView: View {
         settingsService.isRecordingHotkey = false
     }
 
-    private func handleEvent(_ event: NSEvent) {
+    func handleEvent(_ event: NSEvent) {
         guard isRecording else { return }
 
         switch event.type {
