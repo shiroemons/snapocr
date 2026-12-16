@@ -14,51 +14,15 @@ private enum Constants {
 /// OCR履歴ウィンドウの管理クラス。
 /// NSWindow + NSHostingView で履歴一覧画面を表示する。
 @MainActor
-final class HistoryWindow: NSObject, NSWindowDelegate {
-    private var window: NSWindow?
-    private var titleTrackingTask: Task<Void, Never>?
-    private let settingsService: SettingsService
-    var onDismiss: (() -> Void)?
-
-    init(settingsService: SettingsService) {
-        self.settingsService = settingsService
-    }
-
-    // MARK: - Presentation
-
-    func present(historyService: HistoryService) {
-        let settings = settingsService
-        let title = {
+final class HistoryWindow: HostingWindow {
+    init(settingsService settings: SettingsService, historyService: HistoryService) {
+        let size = CGSize(width: Constants.windowWidth, height: Constants.windowHeight)
+        super.init(size: size, styleMask: [.titled, .closable, .resizable], settings: settings) {
             String(localized: "OCR History", bundle: settings.localizationBundle, comment: "History window title")
         }
         let rootView = HistoryListView(settingsService: settings, historyService: historyService)
             .frame(minWidth: Constants.windowWidth, minHeight: Constants.windowHeight)
-        let size = CGSize(width: Constants.windowWidth, height: Constants.windowHeight)
-
-        let win = HostingWindow.present(
-            rootView: rootView,
-            size: size,
-            styleMask: [.titled, .closable, .resizable],
-            title: title(),
-            delegate: self
-        )
-        win.contentMinSize = size
-        titleTrackingTask = HostingWindow.trackLocalizedTitle(of: win, settings: settings, title: title)
-
-        self.window = win
-    }
-
-    func bringToFront() {
-        window?.makeKeyAndOrderFront(nil)
-        NSApp.activate()
-    }
-
-    // MARK: - NSWindowDelegate
-
-    func windowWillClose(_: Notification) {
-        titleTrackingTask?.cancel()
-        titleTrackingTask = nil
-        window = nil
-        onDismiss?()
+        window.contentView = NSHostingView(rootView: rootView)
+        window.contentMinSize = size
     }
 }

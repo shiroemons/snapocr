@@ -16,12 +16,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let isRunningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
     private var statusItem: NSStatusItem?
-    let permissionService = PermissionService()
-    private(set) lazy var settingsService = SettingsService()
+    let permissionService: PermissionService
+    private let defaults: UserDefaults
+    private(set) lazy var settingsService = SettingsService(userDefaults: defaults)
     let loginItemService = LoginItemService()
     private(set) lazy var updateService = UpdateService()
     private(set) lazy var historyService = makeHistoryService()
     private var isHistoryPersistent = true
+
+    override convenience init() {
+        self.init(defaults: .standard, permissionService: PermissionService())
+    }
+
+    init(defaults: UserDefaults, permissionService: PermissionService) {
+        self.defaults = defaults
+        self.permissionService = permissionService
+        super.init()
+    }
 
     private func makeHistoryService() -> HistoryService {
         if !Self.isRunningTests {
@@ -51,8 +62,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         historyService: historyService
     )
     private var observationTasks: [Task<Void, Never>] = []
-    private var panelItem: NSMenuItem?
-    private var hostingView: NSHostingView<MenuBarPanelView>?
     private var onboardingWindow: OnboardingWindow?
     private var historyWindow: HistoryWindow?
 
@@ -88,7 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func reportHistoryStoreFailureIfNeeded() {
         guard !isHistoryPersistent else { return }
-        ToastWindow.showError(message: String(
+        NotificationService().notifyFailure(message: String(
             localized: "History could not be loaded. New captures will be lost when you quit.",
             bundle: settingsService.localizationBundle,
             comment: "Error message when the history store cannot be opened"
@@ -98,16 +107,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Onboarding Window
 
     func showOnboarding() {
-        if let existing = onboardingWindow, existing.isVisible {
+        if let existing = onboardingWindow {
             existing.bringToFront()
             return
         }
-        let window = OnboardingWindow(settingsService: settingsService)
+        let window = OnboardingWindow(settingsService: settingsService, permissionService: permissionService)
         window.onDismiss = { [weak self] in
             self?.onboardingWindow = nil
         }
-        window.present(permissionService: permissionService)
         onboardingWindow = window
+        window.bringToFront()
     }
 
     // MARK: - Menu Bar Setup
@@ -116,7 +125,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem = NSStatusBar.system.statusItem(
             withLength: NSStatusItem.squareLength
         )
+        statusItem?.menu = makeMenu()
+    }
 
+    func makeMenu() -> NSMenu {
         let menu = NSMenu()
         menu.delegate = self
 
@@ -149,9 +161,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.view = view
         menu.addItem(item)
 
-        panelItem = item
-        hostingView = view
-        statusItem?.menu = menu
+        return menu
     }
 
     private func closeMenu() {
@@ -169,21 +179,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             existing.bringToFront()
             return
         }
-        let window = HistoryWindow(settingsService: settingsService)
+        let window = HistoryWindow(settingsService: settingsService, historyService: historyService)
         window.onDismiss = { [weak self] in
             self?.historyWindow = nil
         }
-        window.present(historyService: historyService)
         historyWindow = window
+        window.bringToFront()
     }
 
     // MARK: - Status Item Icon
 
-    private func updateStatusItemIcon() {
-        guard let button = statusItem?.button else { return }
-
+    func makeStatusItemIcon() -> NSImage? {
         if permissionService.isScreenCapturePermitted {
-            button.image = NSImage(
+            return NSImage(
                 systemSymbolName: "text.viewfinder",
                 accessibilityDescription: String(
                     localized: "SnapOCR",
@@ -191,9 +199,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     comment: "Accessibility description for menu bar icon"
                 )
             )
-        } else {
-            button.image = makeWarningBadgedIcon()
         }
+        return makeWarningBadgedIcon()
     }
 
     private func makeWarningBadgedIcon() -> NSImage? {
@@ -244,9 +251,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { [weak self] in
                 // アイコンの読み上げ文は言語に、形は権限の状態に依存する
                 for await _ in Observations({ (settings.appLanguage, permission.isScreenCapturePermitted) }) {
-                    self?.updateStatusItemIcon()
+                    self?.statusItem?.button?.image = self?.makeStatusItemIcon()
                 }
-            },
+            }
         ]
     }
 
@@ -262,10 +269,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 // MARK: - NSMenuDelegate
 
 extension AppDelegate: NSMenuDelegate {
-    func menuWillOpen(_: NSMenu) {
+    func menuWillOpen(_ menu: NSMenu) {
         permissionService.checkPermission()
 
-        if let hostingView, let panelItem {
+        if let panelItem = menu.items.first, let hostingView = panelItem.view {
             fitPanelToContent(hostingView)
             panelItem.view = hostingView
         }
