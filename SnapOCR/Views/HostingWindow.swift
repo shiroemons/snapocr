@@ -5,45 +5,49 @@
 
 import AppKit
 import Observation
-import SwiftUI
 
-enum HostingWindow {
-    /// SwiftUI ビューを載せたウィンドウを作成し、前面に表示する。
-    /// 呼び出し側は返されたウィンドウを保持する（`isReleasedWhenClosed` は false）。
-    static func present(
-        rootView: some View,
+@MainActor
+class HostingWindow: NSObject, NSWindowDelegate {
+    let window: NSWindow
+    var onDismiss: (() -> Void)?
+    private var titleTrackingTask: Task<Void, Never>?
+
+    init(
         size: CGSize,
         styleMask: NSWindow.StyleMask,
-        title: String,
-        delegate: any NSWindowDelegate
-    ) -> NSWindow {
-        let window = NSWindow(
+        settings: SettingsService,
+        title: @escaping () -> String
+    ) {
+        window = NSWindow(
             contentRect: CGRect(origin: .zero, size: size),
             styleMask: styleMask,
             backing: .buffered,
             defer: false
         )
-        window.title = title
+        super.init()
+        window.title = title()
         window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: rootView)
         window.center()
-        window.delegate = delegate
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate()
-        return window
-    }
-
-    /// 開いたまま言語を切り替えてもタイトルが追従するようにする。
-    /// 返された Task はウィンドウを閉じるときに cancel する。
-    static func trackLocalizedTitle(
-        of window: NSWindow,
-        settings: SettingsService,
-        title: @escaping () -> String
-    ) -> Task<Void, Never> {
-        Task { [weak window] in
+        window.delegate = self
+        titleTrackingTask = Task { [weak window] in
             for await _ in Observations({ settings.appLanguage }) {
                 window?.title = title()
             }
         }
+    }
+
+    deinit {
+        titleTrackingTask?.cancel()
+    }
+
+    func bringToFront() {
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+    }
+
+    func windowWillClose(_: Notification) {
+        titleTrackingTask?.cancel()
+        window.contentView = nil
+        onDismiss?()
     }
 }
