@@ -22,9 +22,74 @@ final class SelectionOverlayEventTests {
         let result = await task.value
         #expect(result == nil)
     }
+
+    @Test func screenSelectionIncludesTopEdgeAndFallsBackOutsideDisplays() throws {
+        let screen = try #require(NSScreen.main)
+        let top = CGPoint(x: screen.frame.midX, y: screen.frame.maxY)
+        let outside = CGPoint(x: screen.frame.midX, y: screen.frame.maxY + 1)
+        #expect(SelectionOverlayWindow.screen(at: top, screens: [screen], main: nil) === screen)
+        #expect(SelectionOverlayWindow.screen(at: outside, screens: [], main: screen) === screen)
+        #expect(SelectionOverlayWindow.screen(at: outside, screens: [screen], main: nil) === screen)
+        #expect(SelectionOverlayWindow.screen(at: outside, screens: [], main: nil) == nil)
+    }
+
+    @Test func missingScreenOrCancellationDuringLookupPreventsPresentation() async throws {
+        let screen = try #require(NSScreen.main)
+        let unexpected: @MainActor (SelectionOverlayWindow) -> Void = { window in
+            Issue.record("画面が見つからないか、すでにキャンセルされている")
+            window.overlayView.onSelectionCancelled?()
+        }
+        let missing = await SelectionOverlayWindow.selectRegion(present: unexpected, currentScreen: { nil })
+        #expect(missing == nil)
+        let task = Task { @MainActor in
+            await SelectionOverlayWindow.selectRegion(present: unexpected, currentScreen: {
+                withUnsafeCurrentTask { $0?.cancel() }
+                return screen
+            })
+        }
+        let result = await task.value
+        #expect(result == nil)
+    }
 }
 
 extension WindowLifecycleTests {
+    @Test func repeatedFocusRecoveryWaitsForQuarterSecond() throws {
+        let window = SelectionOverlayWindow(screen: try #require(NSScreen.main))
+        defer { window.dismiss() }
+        let view = window.overlayView
+        let start = ContinuousClock.now
+        view.reclaimFocusIfNeeded(of: window, now: start)
+        #expect(window.isVisible)
+        window.orderOut(nil)
+        view.reclaimFocusIfNeeded(of: window, now: start + .milliseconds(249))
+        #expect(!window.isVisible)
+        view.reclaimFocusIfNeeded(of: window, now: start + .milliseconds(250))
+        #expect(window.isVisible)
+        #expect(window.firstResponder === view)
+    }
+
+    @Test func escapeClosesDefaultSelectorAfterSpaceChange() async throws {
+        let task = Task { @MainActor in await DefaultRegionSelector().selectRegion() }
+        defer { task.cancel() }
+        func visibleSelector() -> SelectionOverlayWindow? {
+            NSApp.windows.compactMap { $0 as? SelectionOverlayWindow }.first(where: \.isVisible)
+        }
+        await waitUntil("範囲選択の表示") { visibleSelector() != nil }
+        let window = try #require(visibleSelector())
+        window.makeFirstResponder(nil)
+        window.becomeKey()
+        #expect(window.firstResponder === window.overlayView)
+        let center = NSWorkspace.shared.notificationCenter
+        window.makeFirstResponder(nil)
+        center.post(name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
+        #expect(window.firstResponder === window.overlayView)
+        window.overlayView.keyDown(with: try escapeKey())
+        let result = await task.value
+        #expect(result == nil)
+        center.post(name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
+        #expect(!window.isVisible)
+    }
+
     @Test func visibleOverlayTracksMovementAndEscapeDismissesIt() async throws {
         let screen = try #require(NSScreen.main)
         let window = SelectionOverlayWindow(screen: screen)
@@ -66,8 +131,7 @@ extension SelectionOverlayEventTests {
         }
         let selection = try #require(result)
         let display = try #require(NSScreen.screens.first { screen in
-            let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")]
-            return number as? CGDirectDisplayID == selection.displayID
+            screen.cgDirectDisplayID == selection.displayID
         })
         #expect(selection.rect == rect)
         #expect(selection.screenSize == display.frame.size)
@@ -143,6 +207,18 @@ extension SelectionOverlayEventTests {
 
         #expect(selections.isEmpty)
         #expect(cancellations == 1)
+    }
+
+    @Test func ordinaryKeyDoesNotInterruptDrag() throws {
+        overlay.mouseDown(with: try mouseEvent(.leftMouseDown, at: start))
+        overlay.keyDown(with: try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+            context: nil, characters: "a", charactersIgnoringModifiers: "a", isARepeat: false,
+            keyCode: UInt16(kVK_ANSI_A)
+        )))
+        overlay.mouseUp(with: try mouseEvent(.leftMouseUp, at: CGPoint(x: 100, y: 60)))
+        #expect(selections == [CGRect(x: 20, y: 30, width: 80, height: 30)])
+        #expect(cancellations == 0)
     }
 
     @Test func escapeCancelsDragAndIgnoresItsMouseUp() throws {
