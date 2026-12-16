@@ -35,41 +35,28 @@ extension WindowLifecycleTests {
         #expect(text.filter { !$0.isWhitespace } == "東京都新宿区")
     }
 
-    @Test func preservesNonemptyTranscriptAndItsLayout() async throws {
-        let input = try render(["Different text"])
-        let original = "  先頭\n\n次の行\t"
-        let text = try await OCRService.resolve(original, image: input, languages: ["ja"])
-        #expect(text == original)
+    @Test func preservesLineBreaksInBilingualText() async throws {
+        let lines = ["東京都新宿区", "Hello World"]
+        let input = try render(lines)
+        let text = try await OCRService().recognizeText(from: input, languages: ["ja", "en"])
+        #expect(text.trimmingCharacters(in: .whitespacesAndNewlines) == lines.joined(separator: "\n"))
     }
 
-    @Test func cancellationStopsRetryAfterEmptyTranscript() async throws {
+    @Test func cancellationStopsRecognitionBeforeAnalysis() async throws {
         let input = try render(["Hello World"])
         let task = Task { @MainActor in
-            try await OCRService.resolve("", image: input, languages: [])
+            try await OCRService().recognizeText(from: input, languages: [])
         }
         task.cancel()
         await #expect(throws: CancellationError.self) { try await task.value }
     }
 
-    @Test func emptyTranscriptRecoversEnglishAndBilingualText() async throws {
-        let english = try render(["Hello World"])
-        for languages in [[], ["en"]] {
-            let text = try await OCRService.resolve("", image: english, languages: languages)
-            #expect(text == "Hello World")
-        }
-        let lines = ["東京都新宿区", "Hello World"]
-        let input = try render(lines)
-        let result = try await OCRService.resolve("  \n", image: input, languages: ["ja", "en"])
-        #expect(result == lines.joined(separator: "\n"))
-    }
-
-    @Test func emptyTranscriptRecoversVerticalTextAndLeavesBlankImagesEmpty() async throws {
-        let input = try render("東京都新宿区".map(String.init), width: 210)
-        let text = try await OCRService.resolve("", image: input, languages: ["ja", "en"])
-        #expect(text.filter { !$0.isWhitespace } == "東京都新宿区")
+    @Test func blankImageProducesNoText() async throws {
         let blank = try render([])
-        let result = try await OCRService.resolve("", image: blank, languages: ["ja", "en"])
-        #expect(result.isEmpty)
+        for languages in [[], ["ja", "en"]] {
+            let result = try await OCRService().recognizeText(from: blank, languages: languages)
+            #expect(result.isEmpty)
+        }
     }
 
     @Test func bilingualCopySurvivesBlankCaptureAndHistoryReload() async throws {
