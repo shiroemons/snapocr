@@ -23,6 +23,19 @@ private final class TestNotificationCenter: NotificationDelivering {
     }
 }
 
+extension WindowLifecycleTests {
+    @Test func defaultToastAppearsWithoutTakingKeyboardFocus() throws {
+        let toast = ToastWindow()
+        let keyWindow = NSApp.keyWindow
+        toast.showError(message: "SnapOCR Test")
+        let window = try #require(toast.window)
+        defer { window.close() }
+        #expect(window.isVisible)
+        #expect(NSApp.keyWindow === keyWindow)
+        #expect(window.ignoresMouseEvents)
+    }
+}
+
 @Suite("NotificationService Tests")
 @MainActor
 struct NotificationServiceTests {
