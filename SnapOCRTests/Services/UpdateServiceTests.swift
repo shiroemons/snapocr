@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import SnapOCR
@@ -11,6 +12,34 @@ import Testing
 @Suite("UpdateService Tests")
 @MainActor
 struct UpdateServiceTests {
+    private final class Preferences {
+        var checks = false
+        var interval: TimeInterval = 3600
+        var downloads = false
+    }
+
+    @Test func updateBindingsReadChangesAndWriteOnlyTheirOwnSetting() {
+        let preferences = Preferences()
+        let checks = UpdateSettingsView.preference(preferences, \.checks)
+        let interval = UpdateSettingsView.preference(preferences, \.interval)
+        let downloads = UpdateSettingsView.preference(preferences, \.downloads)
+        #expect(!checks.wrappedValue)
+        checks.wrappedValue = true
+        interval.wrappedValue = 86400
+        #expect(preferences.checks)
+        #expect(preferences.interval == 86400)
+        #expect(!preferences.downloads)
+        downloads.wrappedValue = true
+        #expect(preferences.downloads)
+        preferences.interval = 604800
+        #expect(interval.wrappedValue == 604800)
+    }
+
+    @Test(arguments: [false, true], [false, true])
+    func installationRequiresBothAutomaticChecksAndApproval(checks: Bool, allowed: Bool) {
+        #expect(UpdateSettingsView.canInstallAutomatically(checks: checks, allowed: allowed) == (checks && allowed))
+    }
+
     private var appBundle: Bundle { Bundle(for: AppDelegate.self) }
 
     @Test func appcastURLIsConfigured() {
