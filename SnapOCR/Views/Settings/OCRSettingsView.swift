@@ -40,7 +40,7 @@ struct OCRSettingsView: View {
                                 comment: "OCR language warning message"
                             ))
                         } icon: {
-                            Image(systemName: warning.iconName)
+                            Image(systemName: "exclamationmark.triangle.fill")
                                 .foregroundStyle(.orange)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -54,23 +54,15 @@ struct OCRSettingsView: View {
 
             Form {
                 ForEach(OCRLanguageGroup.allCases) { group in
-                    Section(String(
-                        localized: String.LocalizationValue(group.displayNameKey),
-                        bundle: bundle,
-                        comment: "OCR language group header"
-                    )) {
-                        ForEach(OCRLanguageDefinition.languages(for: group)) { language in
-                            let languageName = String(
-                                localized: String.LocalizationValue(language.displayNameKey),
-                                bundle: bundle,
-                                comment: "OCR language option"
-                            )
-                            Toggle(
-                                languageName,
-                                isOn: languageBinding(for: language)
-                            )
-                            .disabled(settingsService.ocrLanguages == [language.code])
-                            .accessibilityHint(languageToggleHint(for: languageName))
+                    if let languages = OCRLanguageDefinition.languagesByGroup[group] {
+                        Section(String(
+                            localized: String.LocalizationValue(group.displayNameKey),
+                            bundle: bundle,
+                            comment: "OCR language group header"
+                        )) {
+                            ForEach(languages) { language in
+                                languageToggle(for: language)
+                            }
                         }
                     }
                 }
@@ -78,6 +70,17 @@ struct OCRSettingsView: View {
             .formStyle(.grouped)
         }
         .padding()
+    }
+
+    private func languageToggle(for language: OCRLanguageDefinition) -> some View {
+        let name = String(
+            localized: String.LocalizationValue(language.displayNameKey),
+            bundle: bundle,
+            comment: "OCR language option"
+        )
+        return Toggle(name, isOn: languageBinding(for: language))
+            .disabled(settingsService.ocrLanguages == [language.code])
+            .accessibilityHint(languageToggleHint(for: name))
     }
 
     func languageBinding(for language: OCRLanguageDefinition) -> Binding<Bool> {

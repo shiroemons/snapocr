@@ -88,11 +88,5 @@ struct OCRLanguageDefinition: Identifiable, Sendable {
         Self("ms", "Malay", .southeastAsian, isLatinScript: true)
     ]
 
-    private static let languagesByGroup: [OCRLanguageGroup: [Self]] = {
-        Dictionary(grouping: allLanguages, by: \.group)
-    }()
-
-    static func languages(for group: OCRLanguageGroup) -> [Self] {
-        languagesByGroup[group] ?? []
-    }
+    static let languagesByGroup = Dictionary(grouping: allLanguages, by: \.group)
 }
