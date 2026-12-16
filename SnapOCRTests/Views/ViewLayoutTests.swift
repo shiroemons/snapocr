@@ -2,6 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 import ServiceManagement
 @testable import SnapOCR
+import SwiftData
 import SwiftUI
 import Testing
 
@@ -121,6 +122,65 @@ struct ViewLayoutTests {
             )
             expectFits(row, width: 460, height: 150)
         }
+    }
+
+    @Test func filteredDeletionKeepsHiddenSelectionsAndNeverCopiesWhileEditing() throws {
+        let history = try HistoryService(modelContainer: makeInMemoryModelContainer())
+        for text in ["Apple", "Orange", "Apple pie"] {
+            history.addRecord(text: text, languages: ["en"])
+        }
+        let clipboard = MockClipboardService()
+        let view = HistoryListView(
+            settingsService: settings, historyService: history, copyFeedback: CopyFeedback(clipboardService: clipboard)
+        )
+        let selection = view.selection
+        let orange = try #require(history.fetchAll(searchText: "Orange").first)
+        view.activate(orange)
+        #expect(clipboard.lastCopiedText == "Orange")
+        selection.toggleEditing()
+        view.activate(orange)
+        #expect(clipboard.copyCallCount == 1)
+        selection.searchText = "Apple"
+        expectFits(view, width: 500, height: 400)
+        let visible = Set(history.fetchAll(searchText: selection.searchText).map(\.persistentModelID))
+        #expect(visible.count == 2)
+        #expect(selection.visibleSelection(in: visible).isEmpty)
+        selection.toggle(visible)
+        expectFits(view, width: 500, height: 400)
+        #expect(selection.selectedIDs.count == 3)
+        selection.toggle(visible)
+        #expect(selection.selectedIDs == [orange.persistentModelID])
+        selection.toggle(visible)
+        view.deleteSelected(selection.visibleSelection(in: visible))
+        expectFits(view, width: 500, height: 400)
+        #expect(history.fetchAll().map(\.text) == ["Orange"])
+        selection.clearSearch()
+        #expect(selection.searchText.isEmpty)
+        #expect(selection.selectedIDs == [orange.persistentModelID])
+        selection.toggleEditing()
+        #expect(selection.selectedIDs.isEmpty)
+    }
+
+    @Test func rowAndBulkDeletionKeepTheSelectionInSync() throws {
+        let history = try HistoryService(modelContainer: makeInMemoryModelContainer())
+        for text in ["One", "Two", "Three"] {
+            history.addRecord(text: text, languages: ["en"])
+        }
+        let view = HistoryListView(settingsService: settings, historyService: history)
+        let selection = view.selection
+        selection.toggleEditing()
+        let records = history.fetchAll()
+        selection.toggle(Set(records.map(\.persistentModelID)))
+        view.delete(IndexSet(integer: 0), in: records)
+        #expect(selection.selectedIDs.count == 2)
+        view.delete(try #require(history.recentRecords.first))
+        #expect(selection.selectedIDs.count == 1)
+        selection.requestDeleteAll()
+        #expect(selection.showDeleteAllConfirmation)
+        #expect(history.recordCount() == 1)
+        view.deleteAll()
+        #expect(history.recordCount() == 0)
+        #expect(selection.selectedIDs.isEmpty)
     }
 
     private func expectFits(
