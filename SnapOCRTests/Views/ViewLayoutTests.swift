@@ -162,6 +162,21 @@ struct ViewLayoutTests {
         #expect(history.recordCount() == 0)
     }
 
+    @Test func expandingHistoryChangesTheActionToCollapse() throws {
+        var expanded = false
+        let button = HistoryExpansionButton(
+            isExpanded: Binding(get: { expanded }, set: { expanded = $0 }),
+            bundle: try localizationBundle(for: "en")
+        )
+        #expect(button.title == "Show all")
+        button.toggle()
+        #expect(expanded)
+        #expect(button.title == "Close")
+        expectFits(button, width: 120, height: 40)
+        button.toggle()
+        #expect(!expanded)
+    }
+
     @Test func historyFitsAtMinimumSizeWithAndWithoutRecords() throws {
         let history = try HistoryService(modelContainer: makeInMemoryModelContainer())
         let view = HistoryListView(settingsService: settings, historyService: history)

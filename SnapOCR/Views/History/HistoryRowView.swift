@@ -69,26 +69,7 @@ struct HistoryRowView: View {
                         }
 
                     if isTruncated || isExpanded {
-                        Button {
-                            isExpanded.toggle()
-                        } label: {
-                            Text(
-                                isExpanded
-                                    ? String(
-                                        localized: "Close",
-                                        bundle: bundle,
-                                        comment: "Button to collapse expanded history text"
-                                    )
-                                    : String(
-                                        localized: "Show all",
-                                        bundle: bundle,
-                                        comment: "Button to expand truncated history text"
-                                    )
-                            )
-                            .font(.caption)
-                            .foregroundStyle(.blue)
-                        }
-                        .buttonStyle(.plain)
+                        HistoryExpansionButton(isExpanded: $isExpanded, bundle: bundle)
                     }
 
                     RelativeTimeText(date: record.timestamp, locale: settingsService.locale)
@@ -148,5 +129,27 @@ struct HistoryRowView: View {
             Color.clear
                 .onAppear { isTruncated = true }
         }
+    }
+}
+
+struct HistoryExpansionButton: View {
+    @Binding var isExpanded: Bool
+    let bundle: Bundle
+
+    var title: String {
+        isExpanded
+            ? String(localized: "Close", bundle: bundle, comment: "Button to collapse expanded history text")
+            : String(localized: "Show all", bundle: bundle, comment: "Button to expand truncated history text")
+    }
+
+    var body: some View {
+        Button(title, action: toggle)
+            .font(.caption)
+            .foregroundStyle(.blue)
+            .buttonStyle(.plain)
+    }
+
+    func toggle() {
+        isExpanded.toggle()
     }
 }
