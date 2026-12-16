@@ -115,7 +115,7 @@ final class SelectionOverlayView: NSView {
                 .font: font,
                 .foregroundColor: NSColor.white,
                 .strokeColor: NSColor.white,
-                .strokeWidth: NSNumber(value: -4.0)
+                .strokeWidth: -4.0
             ]
             : [.font: font, .foregroundColor: NSColor.black]
         return NSAttributedString(string: text, attributes: attributes)
@@ -231,7 +231,7 @@ final class SelectionOverlayView: NSView {
         // .common モードで登録し、スペース遷移アニメーション中もタイマーが発火するようにする
         let timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, let win = self.window as? SelectionOverlayWindow else { return }
+                guard let self, let win = self.window as? SelectionOverlayWindow, win.isVisible else { return }
 
                 self.reclaimFocusIfNeeded(of: win)
 

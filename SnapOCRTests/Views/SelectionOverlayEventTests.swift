@@ -23,6 +23,59 @@ final class SelectionOverlayEventTests {
         #expect(result == nil)
     }
 
+    @Test func completionReturnsDisplayGeometryAndDisarmsCancellation() async throws {
+        let rect = CGRect(x: 2, y: 3, width: 50, height: 30)
+        let result = await SelectionOverlayWindow.selectRegion { window in
+            #expect(window.canBecomeKey && window.canBecomeMain)
+            #expect(window.acceptsMouseMovedEvents)
+            #expect(window.overlayView.acceptsFirstMouse(for: nil))
+            #expect(window.makeFirstResponder(window.overlayView))
+            window.overlayView.onSelectionCompleted?(rect)
+            #expect(window.ignoresMouseEvents)
+            #expect(window.overlayView.onSelectionCancelled == nil)
+            #expect(window.overlayView.onSelectionCompleted == nil)
+        }
+        let selection = try #require(result)
+        let display = try #require(NSScreen.screens.first { screen in
+            let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")]
+            return number as? CGDirectDisplayID == selection.displayID
+        })
+        #expect(selection.rect == rect)
+        #expect(selection.screenSize == display.frame.size)
+        #expect(selection.scaleFactor == display.backingScaleFactor)
+    }
+
+    @Test func cancellationWhileWaitingDisarmsCompletion() async throws {
+        var presented: SelectionOverlayWindow?
+        let task = Task { @MainActor in
+            await SelectionOverlayWindow.selectRegion { presented = $0 }
+        }
+        defer { task.cancel() }
+        await waitUntil("選択の開始") { presented != nil }
+        let window = try #require(presented)
+        task.cancel()
+        let result = await task.value
+        #expect(result == nil)
+        #expect(window.ignoresMouseEvents)
+        #expect(window.overlayView.onSelectionCompleted == nil)
+        #expect(window.overlayView.onSelectionCancelled == nil)
+    }
+
+    @Test func draggingDimsOnlyOutsideSelection() throws {
+        let background = try #require(overlay.bitmapImageRepForCachingDisplay(in: overlay.bounds))
+        overlay.cacheDisplay(in: overlay.bounds, to: background)
+        let before = try #require(background.colorAt(x: 5, y: 5))
+        overlay.mouseDown(with: try mouseEvent(.leftMouseDown, at: start))
+        overlay.mouseDragged(with: try mouseEvent(.leftMouseDragged, at: CGPoint(x: 90, y: 60)))
+        let bitmap = try #require(overlay.bitmapImageRepForCachingDisplay(in: overlay.bounds))
+        overlay.cacheDisplay(in: overlay.bounds, to: bitmap)
+        let outside = try #require(bitmap.colorAt(x: 5, y: 5))
+        // ビューの座標はポイント、ビットマップはピクセル。どの倍率でも選択枠の内側を測る。
+        let inside = try #require(bitmap.colorAt(x: bitmap.pixelsWide / 2, y: bitmap.pixelsHigh / 2))
+        #expect(outside.alphaComponent > before.alphaComponent)
+        #expect(inside.alphaComponent < outside.alphaComponent)
+    }
+
     @Test func cursorReusesUnchangedLabelAndKeepsCrosshairAligned() throws {
         overlay.mouseLocation = start
         let original = overlay.makeCursorWithLabel()
