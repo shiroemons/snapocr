@@ -32,16 +32,48 @@ struct ViewLayoutTests {
     @Test(arguments: [AppLanguage.english, .japanese])
     func onboardingFitsItsWindow(language: AppLanguage) {
         settings.appLanguage = language
-        let welcome = OnboardingContainerView(settingsService: settings, permissionService: permission, onComplete: {})
+        var granted = false
+        let screenAccess = PermissionService { granted }
+        defer { screenAccess.stopMonitoring() }
+        var completed = false
+        let welcome = OnboardingContainerView(settingsService: settings, permissionService: screenAccess) {
+            completed = true
+        }
+        let flow = welcome.flow
+        flow.retreat()
+        #expect(flow.step == .welcome)
         expectFits(welcome, width: 500, height: 500)
-        defer { permission.stopMonitoring() }
-        let step = PermissionStepView(permissionService: permission, settingsService: settings)
-        expectFits(step, width: 500, height: 380)
+        flow.advance()
+        #expect(flow.step == .permission)
+        #expect(welcome.needsPermission)
+        expectFits(welcome, width: 500, height: 500)
+        flow.retreat()
+        #expect(flow.step == .welcome)
+        flow.advance()
+        flow.advance()
+        #expect(flow.step == .hotkey)
+        #expect(!welcome.needsPermission)
+        flow.retreat()
+        granted = true
+        screenAccess.checkPermission()
+        #expect(flow.step == .permission)
+        #expect(!welcome.needsPermission)
+        expectFits(welcome, width: 500, height: 500)
+        flow.advance()
         settings.hotkeyKeyCode = UInt32(kVK_ANSI_K)
-        expectFits(HotkeyStepView(settingsService: settings), width: 500, height: 400)
-        expectFits(CompletionStepView(settingsService: settings), width: 500, height: 340)
+        expectFits(welcome, width: 500, height: 500)
+        welcome.finish()
+        #expect(!completed)
+        flow.advance()
+        flow.advance()
+        flow.retreat()
+        #expect(flow.step == .completion)
+        expectFits(welcome, width: 500, height: 500)
         #expect(!settings.hasCompletedOnboarding)
         #expect(!settings.isRecordingHotkey)
+        welcome.finish()
+        #expect(completed)
+        #expect(settings.hasCompletedOnboarding)
     }
 
     @Test(arguments: [AppLanguage.english, .japanese])
