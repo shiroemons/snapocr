@@ -10,8 +10,8 @@ import os
 /// 範囲選択でアプリが前面になっているので、デリゲートがないと通知のバナーが表示されない。
 private final class ForegroundNotificationPresenter: NSObject, UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(
-        _ center: UNUserNotificationCenter,
-        willPresent notification: UNNotification
+        _: UNUserNotificationCenter,
+        willPresent _: UNNotification
     ) async -> UNNotificationPresentationOptions {
         [.banner, .list]
     }
@@ -64,7 +64,8 @@ struct NotificationService: NotificationServiceProtocol {
                 comment: "Notification body showing the number of copied characters"
             )
         }
-        return text.count > previewLength ? String(text.prefix(previewLength)) + "…" : text
+        let preview = text.prefix(previewLength)
+        return preview.endIndex == text.endIndex ? text : String(preview) + "…"
     }
 
     private static func sendNotification(body: String, bundle: Bundle) {
@@ -83,12 +84,12 @@ struct NotificationService: NotificationServiceProtocol {
         // 許可の要求は、通知が初めて必要になるときまで遅らせる（既に判断済みならダイアログは出ない）
         center.requestAuthorization(options: [.alert]) { granted, error in
             if let error {
-                logger.error("Notification authorization failed: \(error.localizedDescription, privacy: .public)")
+                logger.error("Notification authorization failed: \(error.localizedDescription)")
             }
             guard granted else { return }
             center.add(request) { error in
                 if let error {
-                    logger.error("Failed to add notification: \(error.localizedDescription, privacy: .public)")
+                    logger.error("Failed to add notification: \(error.localizedDescription)")
                 }
             }
         }
@@ -103,7 +104,7 @@ struct NotificationService: NotificationServiceProtocol {
 
     static func playSound(named name: String) {
         guard let sound = NSSound(named: NSSound.Name(name)) else {
-            logger.warning("Sound not found: \(name, privacy: .public)")
+            logger.warning("Sound not found: \(name)")
             return
         }
         sound.play()
