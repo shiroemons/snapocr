@@ -86,9 +86,7 @@ struct RecentCapturesView: View {
     private var recentList: some View {
         VStack(spacing: 0) {
             ForEach(historyService.recentRecords) { record in
-                Button {
-                    copyFeedback.copy(record, bundle: bundle)
-                } label: {
+                Button(action: copyFeedback.copyAction(for: record, bundle: bundle)) {
                     let isCopied = copyFeedback.copiedRecordID == record.persistentModelID
                     HStack(spacing: 8) {
                         Image(systemName: isCopied ? "checkmark.circle.fill" : "doc.on.clipboard")

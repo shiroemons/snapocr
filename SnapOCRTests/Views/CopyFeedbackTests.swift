@@ -11,7 +11,9 @@ struct CopyFeedbackTests {
         let feedback = CopyFeedback(clipboardService: clipboard)
         let record = CaptureRecord(text: "Recognized text")
 
-        feedback.copy(record, bundle: .main)
+        let copy = feedback.copyAction(for: record, bundle: .main)
+        #expect(clipboard.copyCallCount == 0)
+        copy()
 
         #expect(clipboard.lastCopiedText == record.text)
         #expect(feedback.copiedRecordID == record.persistentModelID)
