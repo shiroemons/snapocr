@@ -55,6 +55,12 @@ Press Escape to cancel selection. In Settings you can change the shortcut, recog
 
 SnapOCR encrypts saved OCR text with a key in the macOS Keychain. Existing sandbox history is migrated on first successful open. Back up the store and Keychain together before upgrading. Older versions cannot read encrypted entries. For sensitive text, turn off **Save OCR History** and choose whether to delete existing records. Notification previews are off by default. Screen Toast is a separate option that displays recognized text when enabled. See the [privacy policy](PRIVACY.md) for clipboard and storage details.
 
+The following protections are optional.
+
+- **General → Clear copied text after 60 seconds** clears SnapOCR's last copy while the app is running, provided nothing else has been copied since.
+- **History → Require authentication to view history** hides recent captures and asks for macOS authentication before opening the list. Closing the window locks it again.
+- **History → Rotate Key…** re-encrypts the entire history after authentication. Choose **Keychain** for a transferable key or **This Mac only (Secure Enclave)** to bind it to the current Mac. Before moving to another Mac, rotate back to **Keychain** on the original Mac and make a new backup. A device-bound backup cannot be restored on a different Mac.
+
 ## Tech Stack
 
 | Component | Technology |
