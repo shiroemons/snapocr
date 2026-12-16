@@ -3,8 +3,16 @@ import CoreGraphics
 import os
 @preconcurrency import ScreenCaptureKit
 
+protocol CaptureContentSource {
+    static var current: SCShareableContent { get async throws }
+}
+
+extension SCShareableContent: CaptureContentSource {}
+
 struct CaptureService: CaptureServiceProtocol {
     private static let logger = Logger(category: "CaptureService")
+    var source: any CaptureContentSource.Type = SCShareableContent.self
+    var capture: @MainActor (SCContentFilter, Geometry) async throws -> CGImage = Self.captureImage
 
     /// ScreenCaptureKit に渡す切り出し範囲（ディスプレイ左上原点のポイント）と出力サイズ。
     struct Geometry: Equatable {
@@ -25,7 +33,7 @@ struct CaptureService: CaptureServiceProtocol {
         }
 
         try Task.checkCancellation()
-        let content = try await SCShareableContent.current
+        let content = try await source.current
         guard let display = content.displays.first(where: { $0.displayID == displayID }) else {
             throw CaptureError.noDisplay
         }
@@ -37,7 +45,7 @@ struct CaptureService: CaptureServiceProtocol {
             window.owningApplication?.processID == processID && window.windowLayer != NSWindow.Level.normal.rawValue
         }
         let filter = SCContentFilter(display: display, excludingWindows: ownFloatingWindows)
-        return try await Self.captureImage(filter: filter, geometry: geometry)
+        return try await capture(filter, geometry)
     }
 
     static func captureImage(filter: SCContentFilter, geometry: Geometry) async throws -> CGImage {

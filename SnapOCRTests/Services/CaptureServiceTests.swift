@@ -3,12 +3,30 @@ import AppKit
 @testable import SnapOCR
 import Testing
 
+private enum OwnContent: CaptureContentSource {
+    static var current: SCShareableContent {
+        get async throws { try await SCShareableContent.currentProcess }
+    }
+}
+
 @Suite("CaptureService Tests")
 @MainActor
 struct CaptureServiceTests {
     private typealias Geometry = CaptureService.Geometry
 
     private let screen = CGSize(width: 1920, height: 1080)
+
+    @Test func disconnectedDisplayStopsBeforeCapture() async {
+        let service = CaptureService(source: OwnContent.self) { _, _ in
+            Issue.record("切断されたディスプレイの撮影を開始した")
+            throw CancellationError()
+        }
+        await #expect(throws: CaptureError.noDisplay) {
+            try await service.captureRegion(
+                CGRect(x: 0, y: 0, width: 10, height: 10), displayID: 0, screenSize: screen, scaleFactor: 1
+            )
+        }
+    }
 
     @Test func cancelledCaptureStopsBeforeRequestingPermission() async {
         let task = Task { @MainActor in
@@ -23,6 +41,32 @@ struct CaptureServiceTests {
 
 // 画面全体を覆う選択ウィンドウやアプリの起動処理と同時に撮影しない。
 extension WindowLifecycleTests {
+    @Test func displayCaptureExcludesFloatingOverlayAndUsesSelectedPixels() async throws {
+        let screen = try #require(NSScreen.main)
+        let displayID = try #require(screen.cgDirectDisplayID)
+        let window = SelectionOverlayWindow(screen: screen)
+        defer { window.dismiss() }
+        window.orderFrontRegardless()
+        let overlayID = CGWindowID(window.windowNumber)
+        let content = try await OwnContent.current
+        #expect(content.windows.contains { $0.windowID == overlayID })
+        // ディスプレイ全体を対象とするフィルタは、画素を読み出す手前で検査する。
+        let service = CaptureService(source: OwnContent.self) { filter, geometry in
+            #expect(filter.includedDisplays.map(\.displayID) == [displayID])
+            #expect(!filter.includedWindows.contains { $0.windowID == overlayID })
+            #expect(geometry.sourceRect == CGRect(x: 10, y: 60, width: 40, height: 20))
+            #expect(geometry.pixelWidth == 80)
+            #expect(geometry.pixelHeight == 40)
+            throw CancellationError()
+        }
+        await #expect(throws: CancellationError.self) {
+            try await service.captureRegion(
+                CGRect(x: 10, y: 20, width: 40, height: 20), displayID: displayID,
+                screenSize: CGSize(width: 100, height: 100), scaleFactor: 2
+            )
+        }
+    }
+
     @Test func recognizesOnlyTheTestWindowUsingScreenCaptureKit() async throws {
         let frame = CGRect(x: 0, y: 0, width: 480, height: 130)
         let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
