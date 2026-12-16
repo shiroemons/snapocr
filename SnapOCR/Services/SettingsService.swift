@@ -185,7 +185,6 @@ final class SettingsService {
         // 復元はメソッド経由の代入なので didSet が発火し、値の検証と再保存が走る。
         // 不正な保存値（範囲外の件数、空の言語リスト）の補正はこの発火に依存している。
         restoreAppearanceSettings()
-        localizationBundle = resolveLocalizationBundle()
         restoreHotkeySettings()
         restoreOCRLanguages()
         restoreFeatureSettings()
@@ -199,6 +198,8 @@ final class SettingsService {
         if let rawValue = defaults.string(forKey: Keys.appLanguage),
            let language = AppLanguage(rawValue: rawValue) {
             appLanguage = language
+        } else {
+            localizationBundle = resolveLocalizationBundle()
         }
     }
 
@@ -215,8 +216,8 @@ final class SettingsService {
 
     private func restoreOCRLanguages() {
         guard let languages = defaults.stringArray(forKey: Keys.ocrLanguages) else { return }
-        let knownCodes = Set(OCRLanguageDefinition.allLanguages.map(\.code))
-        ocrLanguages = languages.filter(knownCodes.contains)
+        var remainingCodes = Set(OCRLanguageDefinition.allLanguages.map(\.code))
+        ocrLanguages = languages.filter { remainingCodes.remove($0) != nil }
     }
 
     private func restoreFeatureSettings() {
