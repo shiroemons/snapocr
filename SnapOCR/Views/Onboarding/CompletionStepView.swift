@@ -50,7 +50,7 @@ struct CompletionStepView: View {
                     bundle: bundle,
                     comment: "Usage step 3 description"
                 )
-            ),
+            )
         ]
     }
 

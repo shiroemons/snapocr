@@ -20,7 +20,7 @@ struct KeyCodeMappingTests {
         (kVK_ANSI_0, "0"), (kVK_ANSI_9, "9"),
         (kVK_F1, "F1"), (kVK_F12, "F12"),
         (kVK_Tab, "⇥"), (kVK_Return, "↩"), (kVK_Delete, "⌫"), (kVK_Escape, "⎋"),
-        (kVK_LeftArrow, "←"), (kVK_RightArrow, "→"), (kVK_UpArrow, "↑"), (kVK_DownArrow, "↓"),
+        (kVK_LeftArrow, "←"), (kVK_RightArrow, "→"), (kVK_UpArrow, "↑"), (kVK_DownArrow, "↓")
     ])
     func keyIsDisplayedAsSymbol(keyCode: Int, expected: String) {
         #expect(KeyCodeMapping.string(for: UInt32(keyCode), bundle: .main) == expected)
@@ -31,7 +31,7 @@ struct KeyCodeMappingTests {
         (kVK_F13, "F13"), (kVK_F20, "F20"),
         (kVK_ANSI_Keypad0, "KP0"), (kVK_ANSI_KeypadPlus, "KP+"),
         (kVK_Home, "↖"), (kVK_End, "↘"), (kVK_PageUp, "⇞"), (kVK_PageDown, "⇟"), (kVK_ForwardDelete, "⌦"),
-        (kVK_JIS_Yen, "¥"), (kVK_JIS_Underscore, "_"),
+        (kVK_JIS_Yen, "¥"), (kVK_JIS_Underscore, "_")
     ])
     func additionalKeyIsDisplayed(keyCode: Int, expected: String) {
         #expect(KeyCodeMapping.string(for: UInt32(keyCode), bundle: .main) == expected)
@@ -40,7 +40,7 @@ struct KeyCodeMappingTests {
     @Test(arguments: [
         (kVK_Space, "ja", "スペース"), (kVK_Space, "en", "Space"),
         (kVK_JIS_Eisu, "ja", "英数"), (kVK_JIS_Eisu, "en", "Eisu"),
-        (kVK_JIS_Kana, "ja", "かな"), (kVK_JIS_Kana, "en", "Kana"),
+        (kVK_JIS_Kana, "ja", "かな"), (kVK_JIS_Kana, "en", "Kana")
     ])
     func namedKeyFollowsAppLanguage(keyCode: Int, languageCode: String, expected: String) throws {
         let bundle = try localizationBundle(for: languageCode)
@@ -60,7 +60,7 @@ struct KeyCodeMappingTests {
         (command, "⌘"),
         (control | shift, "⌃⇧"),
         // Apple 標準の並び順
-        (command | shift | option | control, "⌃⌥⇧⌘"),
+        (command | shift | option | control, "⌃⌥⇧⌘")
     ])
     func modifiersAreDisplayedInStandardOrder(modifiers: UInt32, expected: String) {
         #expect(KeyCodeMapping.modifierString(for: modifiers) == expected)
@@ -98,7 +98,7 @@ struct KeyCodeMappingTests {
         (kVK_ANSI_K, command | option), // ⌘⌥K
         (kVK_F13, noModifiers),
         (kVK_F20, noModifiers),
-        (127, control),
+        (127, control)
     ])
     func hotkeyIsAccepted(keyCode: Int, modifiers: UInt32) {
         #expect(KeyCodeMapping.isValidHotkey(keyCode: UInt32(keyCode), modifiers: modifiers))
@@ -114,7 +114,7 @@ struct KeyCodeMappingTests {
         (128, control),
         (0xFFFF, control),
         (kVK_ANSI_O, control | unknownModifierBit),
-        (kVK_F13, unknownModifierBit),
+        (kVK_F13, unknownModifierBit)
     ])
     func hotkeyIsRejected(keyCode: Int, modifiers: UInt32) {
         #expect(!KeyCodeMapping.isValidHotkey(keyCode: UInt32(keyCode), modifiers: modifiers))

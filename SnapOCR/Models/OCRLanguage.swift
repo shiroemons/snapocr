@@ -87,7 +87,7 @@ struct OCRLanguageDefinition: Identifiable, Sendable {
         // Vietnamese uses Latin script (Quốc ngữ)
         Self("vi", "Vietnamese", .southeastAsian, isLatinScript: true),
         Self("id", "Indonesian", .southeastAsian, isLatinScript: true),
-        Self("ms", "Malay", .southeastAsian, isLatinScript: true),
+        Self("ms", "Malay", .southeastAsian, isLatinScript: true)
     ]
 
     private static let languagesByGroup: [OCRLanguageGroup: [Self]] = {

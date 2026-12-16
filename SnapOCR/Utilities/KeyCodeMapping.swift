@@ -113,7 +113,7 @@ enum KeyCodeMapping {
         // JIS layout
         UInt32(kVK_JIS_Yen): "¥",
         UInt32(kVK_JIS_Underscore): "_",
-        UInt32(kVK_JIS_KeypadComma): "KP,",
+        UInt32(kVK_JIS_KeypadComma): "KP,"
     ]
 
     /// Carbon keyCode を表示用文字に変換
@@ -167,7 +167,7 @@ enum KeyCodeMapping {
     nonisolated private static let maxKeyCode: UInt32 = 127
     nonisolated private static let standaloneKeyCodes: Set<UInt32> = [
         UInt32(kVK_F13), UInt32(kVK_F14), UInt32(kVK_F15), UInt32(kVK_F16),
-        UInt32(kVK_F17), UInt32(kVK_F18), UInt32(kVK_F19), UInt32(kVK_F20),
+        UInt32(kVK_F17), UInt32(kVK_F18), UInt32(kVK_F19), UInt32(kVK_F20)
     ]
 
     /// グローバルホットキーとして受け付けるかを判定する。

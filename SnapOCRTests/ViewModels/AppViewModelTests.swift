@@ -169,7 +169,7 @@ struct AppViewModelTests {
 
     @Test(arguments: [
         (CaptureError.invalidRegion, "無効なキャプチャ領域です"),
-        (CaptureError.noDisplay, "ディスプレイが見つかりません"),
+        (CaptureError.noDisplay, "ディスプレイが見つかりません")
     ])
     func captureErrorIsReportedAndStopsFlow(error: CaptureError, expectedMessage: String) async {
         env.capture.captureRegionError = error
