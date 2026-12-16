@@ -53,6 +53,17 @@ struct SettingsServicePersistenceTests {
         #expect(restored.maxHistoryCount == 250)
     }
 
+    @Test func lastSettingsPaneSurvivesLanguageAndAppearanceChanges() {
+        let original = makeService()
+        #expect(original.settingsPane == .general)
+        original.settingsPane = .notifications
+        original.appLanguage = .japanese
+        original.isLiquidGlassEnabled = false
+        #expect(makeService().settingsPane == .notifications)
+        defaults.set("unknown", forKey: "settingsPane")
+        #expect(makeService().settingsPane == .general)
+    }
+
     @Test func liquidGlassIsRestoredIndependentlyOfAppearance() {
         let original = makeService()
         original.isLiquidGlassEnabled = false

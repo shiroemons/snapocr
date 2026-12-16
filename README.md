@@ -56,6 +56,8 @@ Download the latest `.dmg` from [Releases](https://github.com/shiroemons/snapocr
 
 Press Escape to cancel selection. In Settings you can change the shortcut, recognition languages, notifications and history limit.
 
+Settings remembers the last pane you opened. Use the toolbar to switch panes. The window title shows the current selection.
+
 **Settings → General → Use Liquid Glass** extends a continuous indigo-to-teal background behind the title bar in Settings and OCR History. It applies Liquid Glass to the history search and selection bars. Buttons in Settings keep their standard macOS appearance. Liquid Glass is on by default. Changes take effect immediately and persist across launches. Turning it off restores the standard title bar and history bars. With **Reduce Transparency** or **Increase Contrast** enabled in macOS, SnapOCR uses opaque backgrounds while keeping your preference.
 
 ## History and privacy

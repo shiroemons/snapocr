@@ -32,8 +32,12 @@ macOS の外観が残る。トグルの補足は「設定と OCR 履歴のウィ
   最低 OS の引き上げや外部依存の追加は不要。
 - [Apple のデザイン指針][materials]に従い、操作と移動に使う部分に絞る。
   文字中心の画面では標準の `regular` を使い、ガラスを重ねない。
-  [標準部品は OS のデザインに追従する][adoption]ため、既存の `TabView` と
-  グループ形式の `Form` をそのまま使う。
+  [標準部品は OS のデザインに追従する][adoption]ため、設定のツールバーには
+  [セグメントコントロール][segments]、本文にはグループ形式の `Form` を使う。
+- [設定ウィンドウの指針][settings]に沿って、ツールバーで現在の選択を示し、
+  ウィンドウのタイトルも連動させる。設定では最小化と拡大を無効にし、履歴はサイズ変更を許可する。
+  設定項目は言語に依存しない識別子で保存し、次回も同じ項目を表示する。
+  履歴が利用できない場合、保存値は残したまま「一般」を表示する。
 - [Apple の色の指針][color]に沿って操作にはインディゴ、成功表示には青緑を使い、
   文字や記号も併用する。白文字の選択背景はアクセント色と分け、明暗両方で
   [コントラスト比][contrast]を通常 4.5 以上、強調時 7 以上とする。
@@ -82,6 +86,8 @@ macOS の外観が残る。トグルの補足は「設定と OCR 履歴のウィ
   再認証して開くと選んだ外観が反映され、履歴の内容に変更がないこと。
 
 [materials]: https://developer.apple.com/design/human-interface-guidelines/materials
+[settings]: https://developer.apple.com/design/human-interface-guidelines/settings
+[segments]: https://developer.apple.com/design/human-interface-guidelines/segmented-controls
 [color]: https://developer.apple.com/design/human-interface-guidelines/color
 [contrast]: https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum
 [adoption]: https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass

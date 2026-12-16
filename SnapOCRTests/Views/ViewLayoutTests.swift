@@ -90,7 +90,13 @@ struct ViewLayoutTests {
             permissionService: permission, settingsService: settings, loginItemService: login,
             historyService: history, onShowOnboarding: {}, onShowHistory: {}, updater: updates.updater
         )
-        #expect(NSHostingView(rootView: tabs).fittingSize == CGSize(width: 800, height: 600))
+        #expect(tabs.panes == [.general, .ocr, .notifications, .history, .updates])
+        expectFits(tabs.panePicker, width: 640, height: 52)
+        for pane in tabs.panes {
+            tabs.selection.wrappedValue = pane
+            #expect(tabs.selection.wrappedValue == pane)
+            #expect(NSHostingView(rootView: tabs).fittingSize == CGSize(width: 800, height: 600))
+        }
         expectFits(GeneralSettingsView(
             permissionService: permission, settingsService: settings, loginItemService: login, onShowOnboarding: {}
         ))

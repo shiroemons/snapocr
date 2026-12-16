@@ -3,6 +3,7 @@ import SwiftUI
 
 struct WindowBackdrop: ViewModifier {
     let settings: SettingsService
+    var fixedSize = false
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -14,17 +15,20 @@ struct WindowBackdrop: ViewModifier {
         )
         content
             .environment(\.controlMaterial, material)
-            .background { WindowBackground(material: material) }
+            .background { WindowBackground(material: material, fixedSize: fixedSize) }
     }
 }
 
 // Settings と NSHostingView で同じ見た目にするため、タイトルバーの背景だけを透過する。
-// タイトルやウィンドウ操作は AppKit に任せ、本文はセーフエリア内に残す。
+// タイトルの描画は AppKit に任せ、本文はセーフエリア内に残す。
 private struct TitleBarBackground: NSViewRepresentable {
     let isGlass: Bool
+    let fixedSize: Bool
 
     func makeNSView(context _: Context) -> WindowObserver {
-        WindowObserver()
+        let observer = WindowObserver()
+        observer.fixedSize = fixedSize
+        return observer
     }
 
     func updateNSView(_ view: WindowObserver, context _: Context) {
@@ -34,12 +38,18 @@ private struct TitleBarBackground: NSViewRepresentable {
     }
 
     final class WindowObserver: NSView {
+        var fixedSize = false
         var isGlass = false {
             didSet { scheduleUpdate() }
         }
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
+            scheduleUpdate()
+        }
+
+        override func viewDidChangeEffectiveAppearance() {
+            super.viewDidChangeEffectiveAppearance()
             scheduleUpdate()
         }
 
@@ -58,12 +68,18 @@ private struct TitleBarBackground: NSViewRepresentable {
             }
             window.titlebarAppearsTransparent = isGlass
             window.titlebarSeparatorStyle = isGlass ? .none : .automatic
+            // タイトルバーの再構成で固定サイズの設定画面に拡大ボタンが復活するのを防ぐ。
+            if fixedSize {
+                window.standardWindowButton(.zoomButton)?.isEnabled = false
+                window.standardWindowButton(.miniaturizeButton)?.isEnabled = false
+            }
         }
     }
 }
 
 struct WindowBackground: View {
     let material: ControlMaterial
+    var fixedSize = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -103,6 +119,6 @@ struct WindowBackground: View {
                 }
             }
             .ignoresSafeArea(.container, edges: .top)
-            .background { TitleBarBackground(isGlass: material == .glass) }
+            .background { TitleBarBackground(isGlass: material == .glass, fixedSize: fixedSize) }
     }
 }

@@ -111,16 +111,17 @@ struct WindowLifecycleTests {
 
     @Test func titleBarFollowsMaterialChangesInTheSameWindow() async {
         // 実行環境が常に不透明表示でも、同じウィンドウで透過と解除の両方を検証する。
-        let host = NSHostingView(rootView: WindowBackground(material: .standard))
+        let host = NSHostingView(rootView: WindowBackground(material: .standard, fixedSize: true))
         let window = NSWindow(
             contentRect: CGRect(x: 0, y: 0, width: 500, height: 400),
-            styleMask: [.titled, .closable], backing: .buffered, defer: false
+            styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false
         )
         window.isReleasedWhenClosed = false
         defer { window.close() }
         window.contentView = host
         for material in [ControlMaterial.standard, .glass, .opaque, .glass, .standard] {
-            host.rootView = WindowBackground(material: material)
+            window.appearance = NSAppearance(named: material == .opaque ? .darkAqua : .aqua)
+            host.rootView = WindowBackground(material: material, fixedSize: true)
             let glass = material == .glass
             await waitUntil("背景に合わせてタイトルバーの透過と区切り線を切り替える") {
                 host.layoutSubtreeIfNeeded()
@@ -128,6 +129,8 @@ struct WindowLifecycleTests {
                     && window.titlebarAppearsTransparent == glass
                     && window.titlebarSeparatorStyle == (glass ? .none : .automatic)
             }
+            #expect(window.standardWindowButton(.zoomButton)?.isEnabled == false)
+            #expect(window.standardWindowButton(.miniaturizeButton)?.isEnabled == false)
         }
     }
 
@@ -251,13 +254,17 @@ struct WindowLifecycleTests {
         delegate.showHistoryWindow()
         #expect(delegate.historyWindow == nil)
         #expect(delegate.settingsService.isHistoryEnabled)
+        delegate.settingsService.settingsPane = .history
         let tabs = SettingsView(
             permissionService: delegate.permissionService, settingsService: delegate.settingsService,
             loginItemService: delegate.loginItemService, historyService: delegate.historyService,
             onShowOnboarding: delegate.showOnboarding, onShowHistory: delegate.showHistoryWindow,
             updater: delegate.updateService.updater
         )
+        #expect(tabs.panes == [.general, .ocr, .notifications, .updates])
+        #expect(tabs.selection.wrappedValue == .general)
         #expect(NSHostingView(rootView: tabs).fittingSize == CGSize(width: 800, height: 600))
+        #expect(delegate.settingsService.settingsPane == .history)
         #expect(attempts.count == 2)
     }
 
