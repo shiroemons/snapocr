@@ -13,7 +13,7 @@ struct PermissionStepView: View {
 
     private var bundle: Bundle { settingsService.localizationBundle }
     private var isGranted: Bool { permissionService.isScreenCapturePermitted }
-    private var statusColor: Color { isGranted ? .green : .orange }
+    private var statusColor: Color { isGranted ? .success : .orange }
 
     var body: some View {
         VStack(spacing: 24) {

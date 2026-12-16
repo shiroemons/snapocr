@@ -66,6 +66,7 @@ struct HistoryListView: View {
                 rows(for: records)
             }
         }
+        .background { WindowBackdrop() }
         .confirmationDialog(
             String(
                 localized: "Delete All History",
@@ -100,7 +101,7 @@ extension HistoryListView {
         HStack(spacing: 0) {
             HStack {
                 Image(systemName: "magnifyingglass")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.accentColor)
                 TextField(
                     String(localized: "Search history...", bundle: bundle, comment: "History search placeholder"),
                     text: $selection.searchText
@@ -141,7 +142,7 @@ extension HistoryListView {
             }
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.blue)
+        .foregroundStyle(Color.accentColor)
         // 編集中に全件が消えても編集モードを抜けられるよう、編集中は無効にしない
         .disabled(records.isEmpty && !isEditing)
         .frame(width: 60)
@@ -234,6 +235,7 @@ struct HistoryRows: View {
                             action: row.onDelete
                         )
                     }
+                    .listRowBackground(row.isSelected ? Color.accentColor.opacity(0.12) : nil)
                 }
                 .onDelete(perform: delete)
             }

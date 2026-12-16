@@ -1,0 +1,38 @@
+import AppKit
+import Testing
+
+@MainActor
+struct PaletteTests {
+    @Test(arguments: [
+        (NSAppearance.Name.aqua, 4.5),
+        (.darkAqua, 4.5),
+        (.accessibilityHighContrastAqua, 7.0),
+        (.accessibilityHighContrastDarkAqua, 7.0)
+    ])
+    func actionAndSuccessColorsContrastWithWindow(name: NSAppearance.Name, minimum: Double) throws {
+        let appearance = try #require(NSAppearance(named: name))
+        let background = try luminance(of: .windowBackgroundColor, in: appearance)
+        for asset in ["AccentColor", "Success"] {
+            let color = try #require(NSColor(named: asset, bundle: .main))
+            let foreground = try luminance(of: color, in: appearance)
+            let ratio = (max(foreground, background) + 0.05) / (min(foreground, background) + 0.05)
+            #expect(ratio >= minimum, "\(asset) / \(name.rawValue)")
+        }
+    }
+
+    private func luminance(of color: NSColor, in appearance: NSAppearance) throws -> Double {
+        var resolved: NSColor?
+        appearance.performAsCurrentDrawingAppearance {
+            resolved = color.usingColorSpace(.sRGB)
+        }
+        let rgb = try #require(resolved)
+        #expect(rgb.alphaComponent == 1)
+        return 0.2126 * linear(rgb.redComponent)
+            + 0.7152 * linear(rgb.greenComponent)
+            + 0.0722 * linear(rgb.blueComponent)
+    }
+
+    private func linear(_ channel: Double) -> Double {
+        channel <= 0.04045 ? channel / 12.92 : pow((channel + 0.055) / 1.055, 2.4)
+    }
+}

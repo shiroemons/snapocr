@@ -81,7 +81,7 @@ final class ToastWindow {
         show(
             ToastContentView(
                 systemImage: "checkmark.circle.fill",
-                tint: .green,
+                tint: .success,
                 title: title,
                 detail: String(text.prefix(Constants.maxTextLength))
             ),

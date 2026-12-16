@@ -27,7 +27,7 @@ struct GeneralSettingsView: View {
                             ? "checkmark.circle.fill"
                             : "exclamationmark.triangle.fill"
                     )
-                        .foregroundStyle(permissionService.isScreenCapturePermitted ? .green : .orange)
+                        .foregroundStyle(permissionService.isScreenCapturePermitted ? Color.success : .orange)
                         .accessibilityHidden(true)
                     Text(
                         permissionService.isScreenCapturePermitted

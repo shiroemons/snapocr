@@ -50,7 +50,7 @@ struct HistoryRowView: View {
                         ? "checkmark.circle.fill"
                         : "circle"
                 )
-                .foregroundStyle(isSelected ? .blue : .secondary)
+                .foregroundStyle(isSelected ? Color.accentColor : .secondary)
                 .frame(width: 16)
             }
 
@@ -62,7 +62,7 @@ struct HistoryRowView: View {
                             : "doc.on.clipboard"
                     )
                     .foregroundStyle(
-                        isCopied ? .green : .secondary
+                        isCopied ? Color.success : .secondary
                     )
                     .frame(width: 16)
                     .onTapGesture(perform: onCopy)
@@ -166,7 +166,7 @@ struct HistoryExpansionButton: View {
     var body: some View {
         Button(title, action: toggle)
             .font(.caption)
-            .foregroundStyle(.blue)
+            .foregroundStyle(Color.accentColor)
             .buttonStyle(.plain)
     }
 
