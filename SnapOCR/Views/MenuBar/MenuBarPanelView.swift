@@ -21,8 +21,14 @@ struct MenuBarPanelView: View {
     let onShowHistory: () -> Void
     let onCheckForUpdates: () -> Void
     let onQuit: () -> Void
+    var application: any MenuApplication = NSApplication.shared
 
     private var bundle: Bundle { settingsService.localizationBundle }
+
+    func openPermissions() {
+        onDismissMenu()
+        permissionService.openSystemSettings()
+    }
 
     private var divider: some View {
         Divider()
@@ -33,10 +39,7 @@ struct MenuBarPanelView: View {
     var body: some View {
         VStack(spacing: 0) {
             if !permissionService.isScreenCapturePermitted {
-                PermissionWarningBanner(settingsService: settingsService) {
-                    onDismissMenu()
-                    permissionService.openSystemSettings()
-                }
+                PermissionWarningBanner(settingsService: settingsService, onOpenSettings: openPermissions)
 
                 divider
             }
@@ -63,7 +66,8 @@ struct MenuBarPanelView: View {
                 settingsService: settingsService,
                 onDismissMenu: onDismissMenu,
                 onCheckForUpdates: onCheckForUpdates,
-                onQuit: onQuit
+                onQuit: onQuit,
+                application: application
             )
         }
         .frame(width: Self.panelWidth)
