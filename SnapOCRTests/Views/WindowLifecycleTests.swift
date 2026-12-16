@@ -109,9 +109,9 @@ struct WindowLifecycleTests {
         #expect(history.recordCount() == 1)
     }
 
-    @Test func titleBarFollowsMaterialChangesInTheSameWindow() async {
+    @Test func settingsShareTheTitleBarBackgroundUnlessOpacityIsRequired() async {
         // 実行環境が常に不透明表示でも、同じウィンドウで透過と解除の両方を検証する。
-        let host = NSHostingView(rootView: WindowBackground(material: .standard, fixedSize: true))
+        let host = NSHostingView(rootView: WindowBackground(material: .standard, isSettingsWindow: true))
         let window = NSWindow(
             contentRect: CGRect(x: 0, y: 0, width: 500, height: 400),
             styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false
@@ -119,16 +119,18 @@ struct WindowLifecycleTests {
         window.isReleasedWhenClosed = false
         defer { window.close() }
         window.contentView = host
-        for material in [ControlMaterial.standard, .glass, .opaque, .glass, .standard] {
+        let layout = window.contentLayoutRect
+        for material in [ControlMaterial.standard, .glass, .standard, .opaque, .standard, .glass, .opaque] {
             window.appearance = NSAppearance(named: material == .opaque ? .darkAqua : .aqua)
-            host.rootView = WindowBackground(material: material, fixedSize: true)
-            let glass = material == .glass
+            host.rootView = WindowBackground(material: material, isSettingsWindow: true)
+            let shared = material != .opaque
             await waitUntil("背景に合わせてタイトルバーの透過と区切り線を切り替える") {
                 host.layoutSubtreeIfNeeded()
                 return window.styleMask.contains(.fullSizeContentView)
-                    && window.titlebarAppearsTransparent == glass
-                    && window.titlebarSeparatorStyle == (glass ? .none : .automatic)
+                    && window.titlebarAppearsTransparent == shared
+                    && window.titlebarSeparatorStyle == (shared ? .none : .automatic)
             }
+            #expect(window.contentLayoutRect == layout)
             #expect(window.standardWindowButton(.zoomButton)?.isEnabled == false)
             #expect(window.standardWindowButton(.miniaturizeButton)?.isEnabled == false)
         }

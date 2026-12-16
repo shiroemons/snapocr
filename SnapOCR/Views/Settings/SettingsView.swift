@@ -67,7 +67,7 @@ struct SettingsView: View {
         paneContent(pane)
             .frame(width: 800, height: 600)
             .scrollContentBackground(.hidden)
-            .modifier(WindowBackdrop(settings: settingsService, fixedSize: true))
+            .modifier(WindowBackdrop(settings: settingsService, isSettingsWindow: true))
             .navigationTitle(pane.title(bundle: bundle))
             .toolbar {
                 ToolbarItem(placement: .principal) { panePicker }

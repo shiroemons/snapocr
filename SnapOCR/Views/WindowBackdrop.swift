@@ -3,7 +3,7 @@ import SwiftUI
 
 struct WindowBackdrop: ViewModifier {
     let settings: SettingsService
-    var fixedSize = false
+    var isSettingsWindow = false
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -15,31 +15,31 @@ struct WindowBackdrop: ViewModifier {
         )
         content
             .environment(\.controlMaterial, material)
-            .background { WindowBackground(material: material, fixedSize: fixedSize) }
+            .background { WindowBackground(material: material, isSettingsWindow: isSettingsWindow) }
     }
 }
 
 // Settings と NSHostingView で同じ見た目にするため、タイトルバーの背景だけを透過する。
 // タイトルの描画は AppKit に任せ、本文はセーフエリア内に残す。
 private struct TitleBarBackground: NSViewRepresentable {
-    let isGlass: Bool
-    let fixedSize: Bool
+    let sharesBackground: Bool
+    let isSettingsWindow: Bool
 
     func makeNSView(context _: Context) -> WindowObserver {
         let observer = WindowObserver()
-        observer.fixedSize = fixedSize
+        observer.isSettingsWindow = isSettingsWindow
         return observer
     }
 
     func updateNSView(_ view: WindowObserver, context _: Context) {
-        if view.isGlass != isGlass {
-            view.isGlass = isGlass
+        if view.sharesBackground != sharesBackground {
+            view.sharesBackground = sharesBackground
         }
     }
 
     final class WindowObserver: NSView {
-        var fixedSize = false
-        var isGlass = false {
+        var isSettingsWindow = false
+        var sharesBackground = false {
             didSet { scheduleUpdate() }
         }
 
@@ -66,10 +66,10 @@ private struct TitleBarBackground: NSViewRepresentable {
                 window.styleMask.insert(.fullSizeContentView)
                 window.setFrame(frame, display: false)
             }
-            window.titlebarAppearsTransparent = isGlass
-            window.titlebarSeparatorStyle = isGlass ? .none : .automatic
+            window.titlebarAppearsTransparent = sharesBackground
+            window.titlebarSeparatorStyle = sharesBackground ? .none : .automatic
             // タイトルバーの再構成で固定サイズの設定画面に拡大ボタンが復活するのを防ぐ。
-            if fixedSize {
+            if isSettingsWindow {
                 window.standardWindowButton(.zoomButton)?.isEnabled = false
                 window.standardWindowButton(.miniaturizeButton)?.isEnabled = false
             }
@@ -79,8 +79,13 @@ private struct TitleBarBackground: NSViewRepresentable {
 
 struct WindowBackground: View {
     let material: ControlMaterial
-    var fixedSize = false
+    var isSettingsWindow = false
     @Environment(\.colorScheme) private var scheme
+
+    // 設定ではガラスをオフにしても淡い背景を上端までつなぐ。アクセシビリティの不透明表示は優先する。
+    private var sharesBackground: Bool {
+        material == .glass || (isSettingsWindow && material == .standard)
+    }
 
     var body: some View {
         Color(nsColor: .windowBackgroundColor)
@@ -119,6 +124,8 @@ struct WindowBackground: View {
                 }
             }
             .ignoresSafeArea(.container, edges: .top)
-            .background { TitleBarBackground(isGlass: material == .glass, fixedSize: fixedSize) }
+            .background {
+                TitleBarBackground(sharesBackground: sharesBackground, isSettingsWindow: isSettingsWindow)
+            }
     }
 }

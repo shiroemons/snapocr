@@ -58,7 +58,7 @@ Press Escape to cancel selection. In Settings you can change the shortcut, recog
 
 Settings remembers the last pane you opened. Use the toolbar to switch panes. The window title shows the current selection.
 
-**Settings → General → Use Liquid Glass** extends a continuous indigo-to-teal background behind the title bar in Settings and OCR History. It applies Liquid Glass to the history search and selection bars. Buttons in Settings keep their standard macOS appearance. Liquid Glass is on by default. Changes take effect immediately and persist across launches. Turning it off restores the standard title bar and history bars. With **Reduce Transparency** or **Increase Contrast** enabled in macOS, SnapOCR uses opaque backgrounds while keeping your preference.
+**Settings → General → Use Liquid Glass** extends an indigo-to-teal background behind the title bar in Settings and OCR History. It applies Liquid Glass to the history search and selection bars. Buttons in Settings keep their standard macOS appearance. Liquid Glass is on by default. Changes take effect immediately and persist across launches. Turning it off keeps a subtle, continuous background in Settings and restores the standard title bar and controls in OCR History. With **Reduce Transparency** or **Increase Contrast** enabled in macOS, SnapOCR uses opaque backgrounds while keeping your preference.
 
 ## History and privacy
 
