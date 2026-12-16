@@ -74,7 +74,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         permissionService: permissionService,
         hotkeyService: hotkeyService,
         settingsService: settingsService,
-        historyService: historyService
+        historyService: historyService,
+        notificationService: NotificationService(toast: toast)
     )
     private var observationTasks: [Task<Void, Never>] = []
     private(set) var onboardingWindow: OnboardingWindow?
@@ -155,10 +156,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem?.menu = makeMenu()
     }
 
-    func makeMenu() -> NSMenu {
+    func makeMenu(
+        application: any MenuApplication = NSApplication.shared,
+        updater: (any UpdateChecking)? = nil
+    ) -> NSMenu {
         let menu = NSMenu()
         menu.delegate = self
 
+        let checker = updater ?? updateService.updater
         let item = NSMenuItem()
         let panelView = MenuBarPanelView(
             permissionService: permissionService,
@@ -177,11 +182,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             },
             onCheckForUpdates: { [weak self] in
                 self?.closeMenu()
-                self?.updateService.checkForUpdates()
+                checker.checkIfAvailable()
             },
             onQuit: {
-                NSApp.terminate(nil)
-            }
+                application.terminate(nil)
+            },
+            application: application
         )
         let view = NSHostingView(rootView: panelView)
         fitPanelToContent(view)
