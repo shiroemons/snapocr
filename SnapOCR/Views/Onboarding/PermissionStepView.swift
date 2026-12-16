@@ -67,9 +67,7 @@ struct PermissionStepView: View {
             )
 
             if !isGranted {
-                Button {
-                    permissionService.openSystemSettings()
-                } label: {
+                Button(action: permissionService.openSystemSettings) {
                     HStack(spacing: 6) {
                         Image(systemName: "gear")
                             .accessibilityHidden(true)

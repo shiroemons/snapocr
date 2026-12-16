@@ -9,9 +9,21 @@ final class PermissionService: PermissionServiceProtocol {
 
     private(set) var isScreenCapturePermitted = false
     private let preflight: () -> Bool
+    private let requestAccess: () -> Bool
+    private let openURL: (URL) -> Bool
     private var monitorTimer: Timer?
 
-    init(preflight: @escaping () -> Bool = CGPreflightScreenCaptureAccess) {
+    convenience init(preflight: @escaping () -> Bool = CGPreflightScreenCaptureAccess) {
+        self.init(requestAccess: CGRequestScreenCaptureAccess, openURL: NSWorkspace.shared.open, preflight: preflight)
+    }
+
+    init(
+        requestAccess: @escaping () -> Bool,
+        openURL: @escaping (URL) -> Bool,
+        preflight: @escaping () -> Bool
+    ) {
+        self.requestAccess = requestAccess
+        self.openURL = openURL
         self.preflight = preflight
     }
 
@@ -29,15 +41,15 @@ final class PermissionService: PermissionServiceProtocol {
 
     /// OS のダイアログを出す。ユーザーの明示的な操作からだけ呼ぶ。
     func openSystemSettings() {
-        CGRequestScreenCaptureAccess()
+        _ = requestAccess()
         checkPermission()
         guard !isScreenCapturePermitted else { return }
         let settingsURLString =
             "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
-        guard let url = URL(string: settingsURLString) else {
+        guard let url = URL(string: settingsURLString), openURL(url) else {
+            Self.logger.error("Unable to open screen recording settings")
             return
         }
-        NSWorkspace.shared.open(url)
     }
 
     /// Begins periodic permission checks every 2 seconds.

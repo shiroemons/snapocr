@@ -1,3 +1,4 @@
+import Foundation
 @testable import SnapOCR
 import Testing
 
@@ -21,5 +22,30 @@ struct PermissionServiceTests {
         service.startMonitoring()
         #expect(!service.isScreenCapturePermitted)
         #expect(checks == 3)
+    }
+
+    @Test(arguments: [true, false])
+    func settingsOnlyOpenIfAccessIsStillMissing(allowed: Bool) {
+        var requests = 0
+        var pages: [String] = []
+        let service = PermissionService(
+            requestAccess: {
+                requests += 1
+                return allowed
+            },
+            openURL: { url in
+                pages.append(url.absoluteString)
+                return false
+            },
+            preflight: { allowed && requests > 0 }
+        )
+        service.checkPermission()
+        #expect(requests == 0)
+        #expect(pages.isEmpty)
+        service.openSystemSettings()
+        #expect(service.isScreenCapturePermitted == allowed)
+        #expect(requests == 1)
+        let page = "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
+        #expect(pages == (allowed ? [] : [page]))
     }
 }
