@@ -3,7 +3,6 @@
 //  SnapOCR
 //
 
-import AppKit
 import SwiftUI
 
 /// 通知設定タブ。通知センター・完了音・トーストの各通知方法を切り替える。
@@ -11,6 +10,7 @@ import SwiftUI
 struct NotificationSettingsView: View {
     @Bindable var settingsService: SettingsService
 
+    @Environment(\.scenePhase) private var scenePhase
     @State private var isAuthorizationDenied: Bool
 
     init(settingsService: SettingsService, isAuthorizationDenied: Bool = false) {
@@ -19,6 +19,7 @@ struct NotificationSettingsView: View {
     }
 
     private var bundle: Bundle { settingsService.localizationBundle }
+    static let settingsURL = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")
     static let availableSounds = [
         "Basso", "Blow", "Bottle", "Frog", "Funk",
         "Glass", "Hero", "Morse", "Ping", "Pop",
@@ -33,16 +34,9 @@ struct NotificationSettingsView: View {
         }
         .formStyle(.grouped)
         .padding()
-        .task {
-            await refreshAuthorizationStatus()
+        .task(id: scenePhase) {
+            isAuthorizationDenied = await NotificationService.isAuthorizationDenied()
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            Task { await refreshAuthorizationStatus() }
-        }
-    }
-
-    private func refreshAuthorizationStatus() async {
-        isAuthorizationDenied = await NotificationService.isAuthorizationDenied()
     }
 
     // MARK: - Notification Center
@@ -112,21 +106,22 @@ struct NotificationSettingsView: View {
                 comment: "Shown when the OS denies notifications for the app"
             ))
             Spacer()
-            Button(
-                String(
-                    localized: "Open System Settings",
-                    bundle: bundle,
-                    comment: "Button to open the notification page in System Settings"
-                ),
-                action: openNotificationSettings
-            )
+            if let url = Self.settingsURL {
+                Link(
+                    String(
+                        localized: "Open System Settings",
+                        bundle: bundle,
+                        comment: "Button to open the notification page in System Settings"
+                    ),
+                    destination: url
+                )
+                .buttonStyle(.bordered)
+            }
         }
     }
 
-    private func openNotificationSettings() {
-        let settingsURLString = "x-apple.systempreferences:com.apple.Notifications-Settings.extension"
-        guard let url = URL(string: settingsURLString) else { return }
-        NSWorkspace.shared.open(url)
+    func previewSound() {
+        NotificationService.playSound(named: settingsService.completionSoundName)
     }
 
     // MARK: - Sound
@@ -156,10 +151,9 @@ struct NotificationSettingsView: View {
                 HStack {
                     Spacer()
                     Button(
-                        String(localized: "Test Sound", bundle: bundle, comment: "Button to test the selected sound")
-                    ) {
-                        NotificationService.playSound(named: settingsService.completionSoundName)
-                    }
+                        String(localized: "Test Sound", bundle: bundle, comment: "Button to test the selected sound"),
+                        action: previewSound
+                    )
                     .accessibilityHint(String(
                         localized: "Preview the selected completion sound",
                         bundle: bundle,
