@@ -122,9 +122,10 @@ struct SettingsServicePersistenceTests {
         #expect(makeService().ocrLanguages == OCRLanguageDefinition.defaultLanguageCodes)
     }
 
-    @Test func unknownStoredLanguageCodesAreRemoved() {
-        defaults.set(["xx", "en", "zh-Hans", "yy"], forKey: "ocrLanguages")
+    @Test func storedLanguageCodesKeepFirstOccurrenceOfKnownLanguages() {
+        defaults.set(["xx", "en", "zh-Hans", "en", "yy"], forKey: "ocrLanguages")
         #expect(makeService().ocrLanguages == ["en", "zh-Hans"])
+        #expect(defaults.stringArray(forKey: "ocrLanguages") == ["en", "zh-Hans"])
     }
 
     // MARK: - Restoring Other Settings

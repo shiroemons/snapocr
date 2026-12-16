@@ -45,6 +45,10 @@ struct OCRLanguageWarningsTests {
         #expect(!warnings.contains { $0.id == "latin" })
     }
 
+    @Test func duplicateCodesDoNotTriggerWarnings() {
+        #expect(OCRLanguageWarnings.warnings(for: Array(repeating: "en", count: 6)).isEmpty)
+    }
+
     @Test func sixLanguagesProduceTooManyWarning() {
         let warnings = OCRLanguageWarnings.warnings(
             for: ["ja", "en", "fr", "de", "es", "it"]

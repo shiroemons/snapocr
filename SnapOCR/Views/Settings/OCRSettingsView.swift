@@ -11,11 +11,8 @@ struct OCRSettingsView: View {
 
     private var bundle: Bundle { settingsService.localizationBundle }
 
-    private var warnings: [OCRLanguageWarning] {
-        OCRLanguageWarnings.warnings(for: settingsService.ocrLanguages)
-    }
-
     var body: some View {
+        let warnings = OCRLanguageWarnings.warnings(for: settingsService.ocrLanguages)
         VStack(spacing: 0) {
             VStack(spacing: 8) {
                 Label {
