@@ -235,15 +235,23 @@ struct ViewLayoutTests {
         )
         let selection = view.selection
         let orange = try #require(history.fetchAll(searchText: "Orange").first)
-        let orangeRow = view.rows(for: history.fetchAll()).row(for: orange)
+        let allRows = view.rows(for: history.fetchAll())
+        let orangeRow = allRows.row(for: orange)
+        #expect(!orangeRow.isCopied && !orangeRow.isEditing && !orangeRow.isSelected)
         orangeRow.onCopy()
         #expect(clipboard.lastCopiedText == "Orange")
+        #expect(allRows.row(for: orange).isCopied)
         selection.toggleEditing()
         orangeRow.onCopy()
+        #expect(allRows.row(for: orange).isSelected)
         #expect(clipboard.copyCallCount == 1)
         selection.searchText = "Apple"
         expectFits(view, width: 500, height: 400)
         let rows = view.rows(for: history.fetchAll(searchText: selection.searchText))
+        for record in rows.records {
+            let row = rows.row(for: record)
+            #expect(row.isEditing && !row.isSelected && !row.isCopied)
+        }
         let visible = Set(rows.records.map(\.persistentModelID))
         #expect(visible.count == 2)
         #expect(selection.visibleSelection(in: visible).isEmpty)
