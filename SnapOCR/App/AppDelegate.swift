@@ -17,7 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private var statusItem: NSStatusItem?
     let permissionService = PermissionService()
-    let settingsService = SettingsService()
+    private(set) lazy var settingsService = SettingsService()
     let loginItemService = LoginItemService()
     private(set) lazy var updateService = UpdateService()
     private(set) lazy var historyService = HistoryService(modelContainer: makeModelContainer())
@@ -28,8 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             do {
                 return try ModelContainer(for: CaptureRecord.self)
             } catch {
-                let description = error.localizedDescription
-                Self.logger.error("ModelContainer failed, falling back to in-memory: \(description, privacy: .public)")
+                Self.logger.error("ModelContainer failed, falling back to in-memory: \(error.localizedDescription)")
                 isHistoryPersistent = false
             }
         }
@@ -38,7 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return try ModelContainer(for: CaptureRecord.self, configurations: config)
         } catch {
             Self.logger.critical(
-                "In-memory ModelContainer creation failed: \(error.localizedDescription, privacy: .public)"
+                "In-memory ModelContainer creation failed: \(error.localizedDescription)"
             )
             // This path is not reachable in practice: an in-memory store with no
             // migration or file I/O cannot fail. If it somehow does, the process
@@ -57,7 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var onboardingWindow: OnboardingWindow?
     private var historyWindow: HistoryWindow?
 
-    func applicationDidFinishLaunching(_ notification: Notification) {
+    func applicationDidFinishLaunching(_: Notification) {
         guard !Self.isRunningTests else { return }
 
         setupMenuBar()
@@ -74,13 +73,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// システム設定で権限を変更して戻ってきたときに、表示を実際の状態へ合わせる。
-    func applicationDidBecomeActive(_ notification: Notification) {
+    func applicationDidBecomeActive(_: Notification) {
         guard !Self.isRunningTests else { return }
         permissionService.checkPermission()
         loginItemService.refresh()
     }
 
-    func applicationWillTerminate(_ notification: Notification) {
+    func applicationWillTerminate(_: Notification) {
         guard !Self.isRunningTests else { return }
         observationTasks.forEach { $0.cancel() }
         permissionService.stopMonitoring()
@@ -263,7 +262,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 // MARK: - NSMenuDelegate
 
 extension AppDelegate: NSMenuDelegate {
-    func menuWillOpen(_ menu: NSMenu) {
+    func menuWillOpen(_: NSMenu) {
         permissionService.checkPermission()
 
         if let hostingView, let panelItem {

@@ -55,7 +55,7 @@ final class HistoryWindow: NSObject, NSWindowDelegate {
 
     // MARK: - NSWindowDelegate
 
-    func windowWillClose(_ notification: Notification) {
+    func windowWillClose(_: Notification) {
         titleTrackingTask?.cancel()
         titleTrackingTask = nil
         window = nil
