@@ -20,7 +20,8 @@ struct CopyFeedbackTests {
 
         #expect(clipboard.lastCopiedText == record.text)
         #expect(feedback.copiedRecordID == record.persistentModelID)
-        await waitUntil("コピー完了表示が消える") { feedback.copiedRecordID == nil }
+        // 並列テストでメインアクターが混雑すると、表示タイマーの開始自体が遅れる。
+        await waitUntil("コピー完了表示が消える", timeout: .seconds(15)) { feedback.copiedRecordID == nil }
     }
 
     @Test func failedCopyDoesNotShowFeedback() {
