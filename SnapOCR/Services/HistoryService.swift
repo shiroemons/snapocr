@@ -7,11 +7,11 @@ import CryptoKit
 import Foundation
 import Observation
 import os
+import SQLite3
 import SwiftData
 
 @MainActor
 protocol HistoryContext: AnyObject {
-    var hasChanges: Bool { get }
     func fetch<T: PersistentModel>(_ descriptor: FetchDescriptor<T>) throws -> [T]
     func fetchCount<T: PersistentModel>(_ descriptor: FetchDescriptor<T>) throws -> Int
     func insert<T: PersistentModel>(_ model: T)
@@ -59,15 +59,47 @@ final class HistoryService {
         } else {
             key = try keyProvider(sample == nil)
         }
-        // 移行途中の失敗で一部だけ平文が消えないよう、全件の暗号化を済ませてから一度だけ保存する。
-        let legacy = FetchDescriptor<CaptureRecord>(predicate: #Predicate { $0.ciphertext == nil })
-        let pending = try context.fetch(legacy)
-        guard sample == nil || pending.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
+        try migrateHistory(encrypted: sample != nil)
+        recentRecords = try readRecords(limit: Self.recentRecordsLimit)
+    }
+
+    private func migrateHistory(encrypted: Bool) throws {
+        let legacy = FetchDescriptor<CaptureRecord>(predicate: #Predicate { record in
+            record.recordID == nil || record.ciphertext == nil
+        })
+        let pending = try modelContext.fetch(legacy)
+        let stores = modelContainer.configurations.filter { !$0.isStoredInMemoryOnly }
+        // 混在した平文を新規データとして信用しない。旧暗号文も全件を検証してから一括保存する。
         for record in pending {
+            guard record.recordID == nil, (record.ciphertext != nil) == encrypted else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            if encrypted { try record.unlock(using: key) }
             try record.encrypt(using: key)
         }
-        if context.hasChanges { try context.save() }
-        recentRecords = try readRecords(limit: Self.recentRecordsLimit)
+        // 保存後に容量不足や中断が起きても次の起動で再試行する。マーカーには本文を含めない。
+        if !pending.isEmpty {
+            for store in stores { try Data().write(to: store.url.appendingPathExtension("compact"), options: .atomic) }
+            try modelContext.save()
+        }
+        for store in stores {
+            let marker = store.url.appendingPathExtension("compact")
+            if FileManager.default.fileExists(atPath: marker.path) {
+                try Self.compactStore(store.url)
+                try FileManager.default.removeItem(at: marker)
+            }
+        }
+    }
+
+    // 旧本文の残る空き領域を再構築し、古いページを含む WAL も切り詰める。
+    static func compactStore(_ url: URL) throws {
+        var database: OpaquePointer?
+        let status = sqlite3_open_v2(url.path, &database, SQLITE_OPEN_READWRITE, nil)
+        defer { sqlite3_close(database) }
+        guard status == SQLITE_OK,
+              sqlite3_exec(database, "VACUUM", nil, nil, nil) == SQLITE_OK,
+              sqlite3_wal_checkpoint_v2(database, "main", SQLITE_CHECKPOINT_TRUNCATE, nil, nil) == SQLITE_OK
+        else { throw CocoaError(.fileWriteUnknown) }
     }
 
     // MARK: - Create

@@ -21,6 +21,22 @@ private enum LegacyHistory {
     }
 }
 
+private enum UnboundHistory {
+    @Model
+    final class CaptureRecord {
+        @Attribute(originalName: "text") private var legacyText: String = ""
+        var ciphertext: Data?
+        var timestamp: Date
+        var recognizedLanguages: [String]
+
+        init(ciphertext: Data?) {
+            self.ciphertext = ciphertext
+            timestamp = .now
+            recognizedLanguages = ["ja"]
+        }
+    }
+}
+
 @Suite("Encrypted history")
 @MainActor
 struct EncryptedHistoryTests {
@@ -98,6 +114,9 @@ struct EncryptedHistoryTests {
                 )
                 let context = ModelContext(store)
                 context.insert(LegacyHistory.CaptureRecord(text: "移行 Test", timestamp: date, languages: ["ja"]))
+                context.insert(LegacyHistory.CaptureRecord(
+                    text: "sensitive-data-123456", timestamp: date.addingTimeInterval(-1), languages: []
+                ))
                 try context.save()
             }
             do {
@@ -110,6 +129,7 @@ struct EncryptedHistoryTests {
                     return key
                 }
                 #expect(history.recentRecords.first?.text == "移行 Test")
+                try checkStoreFiles(at: url)
                 history.addRecord(text: "New", languages: ["en"])
             }
             let reopened = try HistoryService(modelContainer: open(url)) { create in
@@ -119,7 +139,67 @@ struct EncryptedHistoryTests {
             let match = try #require(reopened.fetchAll(searchText: "test").first)
             #expect(match.timestamp == date)
             #expect(match.recognizedLanguages == ["ja"])
-            #expect(reopened.fetchAll().map(\.text) == ["New", "移行 Test"])
+            #expect(reopened.fetchAll().map(\.text) == ["New", "移行 Test", "sensitive-data-123456"])
+        }
+    }
+
+    @Test func oldCiphertextIsAuthenticatedBeforeMigration() throws {
+        try withStore { url in
+            let sealed = try AES.GCM.seal(Data("既存の本文".utf8), using: key)
+            do {
+                let store = try ModelContainer(
+                    for: UnboundHistory.CaptureRecord.self, configurations: ModelConfiguration(url: url)
+                )
+                let context = ModelContext(store)
+                context.insert(UnboundHistory.CaptureRecord(ciphertext: sealed.combined))
+                try context.save()
+            }
+            let container = try open(url)
+            #expect(throws: CryptoKitError.self) {
+                try HistoryService(modelContainer: container) { _ in SymmetricKey(size: .bits256) }
+            }
+            let history = try HistoryService(modelContainer: container) { _ in key }
+            let record = try #require(history.recentRecords.first)
+            #expect(record.text == "既存の本文")
+            #expect(record.ciphertext != sealed.combined)
+            #expect(record.recordID != nil)
+            let reopened = try HistoryService(modelContainer: open(url)) { _ in key }
+            #expect(reopened.recentRecords.first?.text == "既存の本文")
+        }
+    }
+
+    @Test func interruptedCompactionResumesWithoutReencrypting() throws {
+        try withStore { url in
+            #expect(throws: CocoaError.self) { try HistoryService.compactStore(url) }
+            let history = try HistoryService(modelContainer: open(url)) { _ in key }
+            history.addRecord(text: "記録", languages: [])
+            let marker = url.appendingPathExtension("compact")
+            try Data().write(to: marker)
+            let reopened = try HistoryService(modelContainer: open(url)) { _ in key }
+            #expect(!FileManager.default.fileExists(atPath: marker.path))
+            #expect(reopened.recentRecords.first?.ciphertext == history.recentRecords.first?.ciphertext)
+        }
+    }
+
+    @Test func changedMetadataFailsAuthentication() throws {
+        try withStore { url in
+            let container = try open(url)
+            let history = try HistoryService(modelContainer: container) { _ in key }
+            let date = Date.now
+            for text in ["一件目", "二件目"] {
+                history.addRecord(text: text, languages: ["ja", "en"], timestamp: date)
+            }
+            let context = ModelContext(container)
+            let records = try context.fetch(FetchDescriptor<CaptureRecord>())
+            let record = try #require(records.first)
+            #expect(record.recordID != records.last?.recordID)
+            record.timestamp.addTimeInterval(1)
+            #expect(throws: CryptoKitError.self) { try record.unlock(using: key) }
+            record.timestamp = date
+            record.recognizedLanguages = ["jaen"]
+            try context.save()
+            #expect(throws: CryptoKitError.self) { try HistoryService(modelContainer: container) { _ in key } }
+            #expect(record.text.isEmpty)
         }
     }
 
@@ -212,7 +292,7 @@ struct EncryptedHistoryTests {
         #expect(files.contains { $0.lastPathComponent == url.lastPathComponent })
         for file in files where try file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true {
             let bytes = try Data(contentsOf: file)
-            #expect(!bytes.contains(Data("sensitive-data-123456".utf8)))
+            #expect(!bytes.contains(Data("sensitive-data-123456".utf8)), "\(file.lastPathComponent)")
         }
     }
 }
