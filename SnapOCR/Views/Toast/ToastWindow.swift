@@ -18,7 +18,7 @@ private enum Constants {
 
 // MARK: - SwiftUI Content View
 
-private struct ToastContentView: View {
+struct ToastContentView: View {
     let systemImage: String
     let tint: Color
     let title: String
@@ -28,6 +28,7 @@ private struct ToastContentView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: systemImage)
+                    .accessibilityHidden(true)
                     .foregroundStyle(tint)
                     .font(.system(size: 16, weight: .medium))
 
@@ -59,20 +60,25 @@ private struct ToastContentView: View {
 /// OCR完了時などに画面右上へ一時的なトースト通知を表示する。
 @MainActor
 final class ToastWindow {
-    private static var current: ToastWindow?
-
-    private var window: NSWindow?
+    static let shared = ToastWindow()
+    private let present: (NSWindow, String) -> Void
+    private(set) var window: NSWindow?
     private var dismissTask: Task<Void, Never>?
 
-    // MARK: - Public API
+    init(present: @escaping (NSWindow, String) -> Void = { window, title in
+        window.orderFrontRegardless()
+        AccessibilityNotification.Announcement(title).post()
+    }) {
+        self.present = present
+    }
 
-    static func show(text: String, bundle: Bundle) {
+    func show(text: String, bundle: Bundle) {
         let title = String(
             localized: "Copied to Clipboard",
             bundle: bundle,
             comment: "Toast notification title when OCR text is copied to clipboard"
         )
-        present(
+        show(
             ToastContentView(
                 systemImage: "checkmark.circle.fill",
                 tint: .green,
@@ -81,12 +87,11 @@ final class ToastWindow {
             ),
             dismissDelay: Constants.dismissDelay
         )
-        AccessibilityNotification.Announcement(title).post()
     }
 
     /// 失敗をユーザーに伝える。トーストの設定に関係なく表示する。
-    static func showError(message: String) {
-        present(
+    func showError(message: String) {
+        show(
             ToastContentView(
                 systemImage: "exclamationmark.triangle.fill",
                 tint: .orange,
@@ -95,19 +100,13 @@ final class ToastWindow {
             ),
             dismissDelay: Constants.errorDismissDelay
         )
-        AccessibilityNotification.Announcement(message).post()
     }
 
     // MARK: - Private
 
-    private static func present(_ content: ToastContentView, dismissDelay: Duration) {
-        current?.dismissImmediately()
-        let toast = ToastWindow()
-        current = toast
-        toast.show(content, dismissDelay: dismissDelay)
-    }
-
     private func show(_ content: ToastContentView, dismissDelay: Duration) {
+        dismissTask?.cancel()
+        window?.close()
         let hosting = NSHostingView(rootView: content)
         let fittedSize = hosting.fittingSize
         let clampedSize = CGSize(width: fittedSize.width, height: min(fittedSize.height, Constants.maxWindowHeight))
@@ -136,9 +135,8 @@ final class ToastWindow {
             win.setFrameOrigin(NSPoint(x: originX, y: originY))
         }
 
-        win.alphaValue = 1
-        win.orderFrontRegardless()
         self.window = win
+        present(win, content.title)
 
         scheduleDismiss(after: dismissDelay)
     }
@@ -160,22 +158,13 @@ final class ToastWindow {
             context.duration = 0.3
             win.animator().alphaValue = 0
         } completionHandler: { [weak self, weak win] in
-            // Task is intentionally not stored: it performs only trivial cleanup
-            // (close window, nil two weak references) and is self-cleaning.
             Task { @MainActor in
-                win?.close()
-                self?.window = nil
-                if Self.current === self {
-                    Self.current = nil
-                }
+                // フェード中に届いた新しい通知を古い完了処理で閉じない。
+                guard let self, let win, self.window === win else { return }
+                win.close()
+                self.window = nil
+                self.dismissTask = nil
             }
         }
-    }
-
-    private func dismissImmediately() {
-        dismissTask?.cancel()
-        dismissTask = nil
-        window?.close()
-        window = nil
     }
 }
