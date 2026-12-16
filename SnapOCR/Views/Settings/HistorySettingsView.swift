@@ -58,7 +58,12 @@ final class HistoryPreferences {
         }
     }
 
-    func applyMaxHistoryCount(_ limit: Int) {
+    func confirmLimit() {
+        guard let pendingMaxCount else { return }
+        applyMaxHistoryCount(pendingMaxCount)
+    }
+
+    private func applyMaxHistoryCount(_ limit: Int) {
         pendingMaxCount = nil
         settingsService.maxHistoryCount = limit
         historyService.trimToLimit(settingsService.maxHistoryCount)
@@ -162,17 +167,16 @@ struct HistorySettingsView: View {
                     ),
                     isPresented: $preferences.confirmingLimit,
                     presenting: preferences.pendingMaxCount
-                ) { newLimit in
+                ) { _ in
                     Button(
                         String(
                             localized: "Lower Limit and Delete",
                             bundle: bundle,
                             comment: "Button to apply a lower history limit and delete older records"
                         ),
-                        role: .destructive
-                    ) {
-                        preferences.applyMaxHistoryCount(newLimit)
-                    }
+                        role: .destructive,
+                        action: preferences.confirmLimit
+                    )
                 } message: { newLimit in
                     Text(
                         String(

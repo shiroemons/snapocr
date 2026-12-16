@@ -124,10 +124,11 @@ struct ViewLayoutTests {
         #expect(settings.maxHistoryCount == 200)
         expectFits(HistorySettingsView(preferences: preferences, onShowHistory: {}))
         preferences.confirmingLimit = false
+        preferences.confirmLimit()
         #expect(preferences.maxCount == 200)
         #expect(history.recordCount() == 51)
         preferences.maxCount = 50
-        preferences.applyMaxHistoryCount(try #require(preferences.pendingMaxCount))
+        preferences.confirmLimit()
         #expect(!preferences.confirmingLimit)
         #expect(settings.maxHistoryCount == 50)
         #expect(history.recordCount() == 50)
