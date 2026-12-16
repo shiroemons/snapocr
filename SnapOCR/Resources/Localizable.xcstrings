@@ -820,6 +820,17 @@
         }
       }
     },
+    "History is unavailable. New captures will not be saved." : {
+      "comment" : "Error when neither persistent nor in-memory history can be opened",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "履歴を利用できません。新しいキャプチャは保存されません。"
+          }
+        }
+      }
+    },
     "Includes the beginning of the recognized text in the notification. It can be seen during screen sharing and in the notification history." : {
       "comment" : "Description of the notification preview toggle",
       "localizations" : {

@@ -16,8 +16,8 @@ struct SnapOCRApp: App {
                 settingsService: appDelegate.settingsService,
                 loginItemService: appDelegate.loginItemService,
                 historyService: appDelegate.historyService,
-                onShowOnboarding: { appDelegate.showOnboarding() },
-                onShowHistory: { appDelegate.showHistoryWindow() },
+                onShowOnboarding: appDelegate.showOnboarding,
+                onShowHistory: appDelegate.showHistoryWindow,
                 updater: appDelegate.updateService.updater
             )
         }

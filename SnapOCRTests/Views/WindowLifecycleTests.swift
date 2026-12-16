@@ -1,5 +1,6 @@
 import AppKit
 @testable import SnapOCR
+import SwiftData
 import SwiftUI
 import Testing
 
@@ -54,7 +55,7 @@ struct WindowLifecycleTests {
         let delegate = AppDelegate(
             defaults: TestUserDefaults.make(), permissionService: PermissionService { true },
             hotkeyService: MockHotkeyService()
-        ) {
+        ) { _ in
             try HistoryService(modelContainer: makeInMemoryModelContainer())
         }
         delegate.settingsService.appLanguage = .japanese
@@ -78,7 +79,7 @@ struct WindowLifecycleTests {
         let hotkey = MockHotkeyService()
         let delegate = AppDelegate(
             defaults: TestUserDefaults.make(), permissionService: PermissionService { allowed }, hotkeyService: hotkey
-        ) {
+        ) { _ in
             try HistoryService(modelContainer: makeInMemoryModelContainer())
         }
         delegate.settingsService.hasCompletedOnboarding = true
@@ -111,14 +112,53 @@ struct WindowLifecycleTests {
         await waitUntil("システムの外観に戻す") { NSApp.appearance == nil }
     }
 
+    @Test func unavailableHistoryDoesNotPreventLaunchingOrChangePreferences() throws {
+        var attempts: [Bool] = []
+        var announcements: [String] = []
+        let hotkey = MockHotkeyService()
+        let delegate = AppDelegate(
+            defaults: TestUserDefaults.make(), permissionService: PermissionService { true },
+            hotkeyService: hotkey, toast: ToastWindow { _, title in announcements.append(title) }
+        ) { configuration in
+            attempts.append(configuration.isStoredInMemoryOnly)
+            throw CocoaError(.fileWriteOutOfSpace)
+        }
+        delegate.settingsService.hasCompletedOnboarding = true
+        delegate.settingsService.appLanguage = .japanese
+        let originalAppearance = NSApp.appearance
+        defer {
+            delegate.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification))
+            NSApp.appearance = originalAppearance
+        }
+        delegate.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
+        #expect(attempts == [false, true])
+        #expect(announcements == ["履歴を利用できません。新しいキャプチャは保存されません。"])
+        #expect(hotkey.isRegistered)
+        let panel = try #require(delegate.statusItem?.menu?.items.first?.view as? NSHostingView<MenuBarPanelView>)
+        #expect(panel.rootView.historyService == nil)
+        #expect(panel.fittingSize.height > 0)
+        delegate.showHistoryWindow()
+        #expect(delegate.historyWindow == nil)
+        #expect(delegate.settingsService.isHistoryEnabled)
+        let tabs = SettingsView(
+            permissionService: delegate.permissionService, settingsService: delegate.settingsService,
+            loginItemService: delegate.loginItemService, historyService: delegate.historyService,
+            onShowOnboarding: delegate.showOnboarding, onShowHistory: delegate.showHistoryWindow,
+            updater: delegate.updateService.updater
+        )
+        #expect(NSHostingView(rootView: tabs).fittingSize == CGSize(width: 800, height: 600))
+        #expect(attempts.count == 2)
+    }
+
     @Test func missingPermissionReopensSetupAndHistoryFailureKeepsSessionUsable() throws {
         var announcements: [String] = []
         let hotkey = MockHotkeyService()
         let delegate = AppDelegate(
             defaults: TestUserDefaults.make(), permissionService: permission, hotkeyService: hotkey,
             toast: ToastWindow { _, title in announcements.append(title) }
-        ) {
-            throw HistoryKey.Failure.invalidKey
+        ) { configuration in
+            guard configuration.isStoredInMemoryOnly else { throw HistoryKey.Failure.invalidKey }
+            return try HistoryService(configuration: configuration)
         }
         delegate.settingsService.hasCompletedOnboarding = true
         delegate.settingsService.appLanguage = .english
@@ -132,8 +172,9 @@ struct WindowLifecycleTests {
             #expect(!hotkey.isRegistered)
         }
         #expect(announcements == ["History could not be loaded. New captures will be lost when you quit."])
-        delegate.historyService.addRecord(text: "Session", languages: ["en"])
-        #expect(delegate.historyService.fetchAll().map(\.text) == ["Session"])
+        let history = try #require(delegate.historyService)
+        history.addRecord(text: "Session", languages: ["en"])
+        #expect(history.fetchAll().map(\.text) == ["Session"])
         let welcome = try #require(delegate.onboardingWindow)
         delegate.showOnboarding()
         #expect(delegate.onboardingWindow === welcome)
