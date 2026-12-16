@@ -138,6 +138,18 @@ extension ViewLayoutTests {
         #expect(material == expected)
         expectFits(WindowBackground(material: material))
         expectFits(material.barBackground, width: 500, height: 40)
+
+        // 実行環境で透明度が低減されていても、明暗両方で履歴バーの余白と内容領域を確認する。
+        for scheme in [ColorScheme.light, .dark] {
+            let bar = Color.clear
+                .frame(width: 484, height: 32)
+                .modifier(HistoryBarStyle())
+                .environment(\.controlMaterial, material)
+                .environment(\.colorScheme, scheme)
+            let size = NSHostingView(rootView: bar).fittingSize
+            let expectedSize = expected == .glass ? CGSize(width: 500, height: 48) : CGSize(width: 484, height: 32)
+            #expect(size == expectedSize)
+        }
     }
 
     @Test func changingGlassPreservesFilteredHistorySelection() throws {
