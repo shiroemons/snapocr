@@ -67,7 +67,7 @@ final class HistoryService {
         do {
             return try modelContext.fetch(descriptor)
         } catch {
-            Self.logger.error("Failed to fetch records: \(error.localizedDescription, privacy: .public)")
+            Self.logger.error("Failed to fetch records: \(error.localizedDescription)")
             return []
         }
     }
@@ -77,7 +77,7 @@ final class HistoryService {
         do {
             return try modelContext.fetchCount(FetchDescriptor<CaptureRecord>())
         } catch {
-            Self.logger.error("Failed to count records: \(error.localizedDescription, privacy: .public)")
+            Self.logger.error("Failed to count records: \(error.localizedDescription)")
             return 0
         }
     }
@@ -97,41 +97,17 @@ final class HistoryService {
         let descriptor = FetchDescriptor<CaptureRecord>(
             predicate: #Predicate { targetIDs.contains($0.persistentModelID) }
         )
-        let records: [CaptureRecord]
-        do {
-            records = try modelContext.fetch(descriptor)
-        } catch {
-            Self.logger.error("Failed to fetch records to delete: \(error.localizedDescription, privacy: .public)")
-            return
-        }
-        for record in records {
-            modelContext.delete(record)
-        }
-        saveContext()
-        refreshRecentRecords()
+        if deleteMatching(descriptor) { refreshRecentRecords() }
     }
 
     func deleteAll() {
-        let records: [CaptureRecord]
-        do {
-            records = try modelContext.fetch(FetchDescriptor<CaptureRecord>())
-        } catch {
-            Self.logger.error("Failed to fetch records for deletion: \(error.localizedDescription, privacy: .public)")
-            return
-        }
-        // 一括削除だと読み込み済みのモデルが行を失ったまま残るので、コンテキストに削除を把握させる
-        for record in records {
-            modelContext.delete(record)
-        }
-        saveContext()
-        refreshRecentRecords()
+        if deleteMatching(FetchDescriptor<CaptureRecord>()) { recentRecords = [] }
     }
 
     // MARK: - Trimming
 
     func trimToLimit(_ limit: Int) {
-        removeOverflow(beyond: limit)
-        refreshRecentRecords()
+        if removeOverflow(beyond: limit) { refreshRecentRecords() }
     }
 
     // MARK: - Private
@@ -140,21 +116,28 @@ final class HistoryService {
         FetchDescriptor<CaptureRecord>(sortBy: [SortDescriptor(\.timestamp, order: .reverse)])
     }
 
-    private func removeOverflow(beyond limit: Int) {
+    @discardableResult
+    private func removeOverflow(beyond limit: Int) -> Bool {
+        guard limit >= 0 else { return false }
         var descriptor = Self.newestFirstDescriptor()
         descriptor.fetchOffset = limit
-        let overflow: [CaptureRecord]
+        return deleteMatching(descriptor)
+    }
+
+    private func deleteMatching(_ descriptor: FetchDescriptor<CaptureRecord>) -> Bool {
+        let records: [CaptureRecord]
         do {
-            overflow = try modelContext.fetch(descriptor)
+            records = try modelContext.fetch(descriptor)
         } catch {
-            Self.logger.error("Failed to fetch overflow records: \(error.localizedDescription, privacy: .public)")
-            return
+            Self.logger.error("Failed to fetch records to delete: \(error.localizedDescription)")
+            return false
         }
-        guard !overflow.isEmpty else { return }
-        for record in overflow {
+        guard !records.isEmpty else { return false }
+        // 一括削除だと読み込み済みのモデルが行を失ったまま残るので、コンテキストに削除を把握させる
+        for record in records {
             modelContext.delete(record)
         }
-        saveContext()
+        return saveContext()
     }
 
     private func refreshRecentRecords() {
@@ -163,7 +146,7 @@ final class HistoryService {
         do {
             recentRecords = try modelContext.fetch(descriptor)
         } catch {
-            Self.logger.error("Failed to refresh recent records: \(error.localizedDescription, privacy: .public)")
+            Self.logger.error("Failed to refresh recent records: \(error.localizedDescription)")
             recentRecords = []
         }
     }
@@ -175,7 +158,7 @@ final class HistoryService {
             try modelContext.save()
             return true
         } catch {
-            Self.logger.error("ModelContext save failed: \(error.localizedDescription, privacy: .public)")
+            Self.logger.error("ModelContext save failed: \(error.localizedDescription)")
             modelContext.rollback()
             return false
         }
