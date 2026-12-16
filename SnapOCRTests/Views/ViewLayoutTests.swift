@@ -91,9 +91,10 @@ struct ViewLayoutTests {
             historyService: history, onShowOnboarding: {}, onShowHistory: {}, updater: updates.updater
         )
         #expect(NSHostingView(rootView: tabs).fittingSize == CGSize(width: 800, height: 600))
+        let material: ControlMaterial = glass ? .glass : .standard
         expectFits(GeneralSettingsView(
             permissionService: permission, settingsService: settings, loginItemService: login, onShowOnboarding: {}
-        ))
+        ).environment(\.controlMaterial, material))
         expectFits(OCRSettingsView(settingsService: settings))
         expectFits(UpdateSettingsView(settingsService: settings, updater: updates.updater))
         for enabled in [true, false] {
@@ -101,7 +102,8 @@ struct ViewLayoutTests {
             settings.isCompletionSoundEnabled = enabled
             expectFits(NotificationSettingsView(settingsService: settings))
             let preferences = HistoryPreferences(settingsService: settings, historyService: history)
-            expectFits(HistorySettingsView(preferences: preferences, onShowHistory: {}))
+            expectFits(HistorySettingsView(preferences: preferences, onShowHistory: {})
+                .environment(\.controlMaterial, material))
             #expect(settings.isHistoryEnabled == enabled)
             #expect(settings.isCompletionSoundEnabled == enabled)
             #expect(history.recordCount() == 1)
@@ -124,6 +126,7 @@ extension ViewLayoutTests {
     func controlMaterialRespectsReduceTransparency(glass: Bool, reduce: Bool, expected: ControlMaterial) {
         let material = ControlMaterial(glassEnabled: glass, reduceTransparency: reduce)
         #expect(material == expected)
+        expectFits(WindowBackground(material: material))
         expectFits(material.settingsAction(Button("Show All History") {}))
         expectFits(material.barBackground, width: 500, height: 40)
     }

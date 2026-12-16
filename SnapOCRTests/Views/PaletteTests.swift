@@ -9,7 +9,7 @@ struct PaletteTests {
         (.accessibilityHighContrastAqua, 7.0),
         (.accessibilityHighContrastDarkAqua, 7.0)
     ])
-    func actionAndSuccessColorsContrastWithWindow(name: NSAppearance.Name, minimum: Double) throws {
+    func controlsContrastWithTheirBackgrounds(name: NSAppearance.Name, minimum: Double) throws {
         let appearance = try #require(NSAppearance(named: name))
         let background = try luminance(of: .windowBackgroundColor, in: appearance)
         for asset in ["AccentColor", "Success"] {
@@ -18,6 +18,9 @@ struct PaletteTests {
             let ratio = (max(foreground, background) + 0.05) / (min(foreground, background) + 0.05)
             #expect(ratio >= minimum, "\(asset) / \(name.rawValue)")
         }
+        let fill = try #require(NSColor(named: "SelectionFill", bundle: .main))
+        let selection = try luminance(of: fill, in: appearance)
+        #expect(1.05 / (selection + 0.05) >= minimum, "SelectionFill / \(name.rawValue)")
     }
 
     private func luminance(of color: NSColor, in appearance: NSAppearance) throws -> Double {

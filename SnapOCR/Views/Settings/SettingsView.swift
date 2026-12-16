@@ -72,6 +72,6 @@ struct SettingsView: View {
         }
         .frame(width: 800, height: 600)
         .scrollContentBackground(.hidden)
-        .background { WindowBackdrop() }
+        .modifier(WindowBackdrop(settings: settingsService))
     }
 }

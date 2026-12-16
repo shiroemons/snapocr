@@ -14,16 +14,16 @@
 
 | 対象 | オン | オフ |
 | --- | --- | --- |
+| 設定全タブと OCR 履歴 | 上端の光沢とインディゴから青緑へのグラデーションをタイトルバーから本文までつなぐ | 標準のタイトルバーと淡い背景 |
 | 一般 | 「オンボーディングを再表示」にガラスのボタンスタイルを適用 | 現行の標準ボタン |
 | 履歴 → 管理 | 「すべての履歴を表示」に同じスタイルを適用 | 現行の標準ボタン |
 | OCR 履歴の上部 | 検索欄と「選択／完了」を一つの角丸の操作バーにまとめる | 現行のバー背景 |
 | OCR 履歴の下部 | 編集中の一括操作バー全体に同じ素材を適用 | 現行のバー背景 |
 
 オフにすると SnapOCR が追加した効果だけが消える。標準のタブやスイッチには
-macOS の外観が残る。トグルの補足にも「設定と履歴の一部のボタンやバーに適用します。
-macOS 標準の外観は変わりません」と表示する。
+macOS の外観が残る。トグルの補足は「設定と OCR 履歴のウィンドウ全体にガラスの質感を加えます。」とする。
 
-設定の各行と OCR 本文は読みやすさを優先し、背景を維持する。
+設定の各行と OCR 本文は読みやすさを優先し、ガラスを重ねず共通の背景を見せる。
 削除ボタンは強調せず、破壊的操作を示す表示と確認手順を保つ。
 メニューバーパネル、初期設定ウィザード、範囲選択、トーストは今回の対象外とする。
 
@@ -36,6 +36,9 @@ macOS 標準の外観は変わりません」と表示する。
   文字中心の画面では標準の `regular` を使い、ガラスを重ねない。
   [標準部品は OS のデザインに追従する][adoption]ため、既存の `TabView` と
   グループ形式の `Form` をそのまま使う。
+- [Apple の色の指針][color]に沿って操作にはインディゴ、成功表示には青緑を使い、
+  文字や記号も併用する。白文字の選択背景はアクセント色と分け、明暗両方で
+  [コントラスト比][contrast]を通常 4.5 以上、強調時 7 以上とする。
 - [UIDesignRequiresCompatibility][compat] は移行用の設定で、
   [Xcode 27 SDK でビルドすると無視される][engineer]。
   アプリ内の切り替えには使用しない。
@@ -48,20 +51,23 @@ macOS 標準の外観は変わりません」と表示する。
    `SettingsServicePersistenceTests` で初期値、両値の復元、外観との独立性を確認する。
 2. **一般設定で切り替える。** `GeneralSettingsView` の既存の `@Bindable` を使う。
    `Localizable.xcstrings` にラベルと補足を日英で用意する。
-   `ControlMaterial` は[透明度を下げる設定][reduce]が有効な間、ボタンは標準、バーは不透明な
+   `ControlMaterial` は[透明度を下げる設定][reduce]またはコントラスト強調が有効な間、ボタンは標準、バーは不透明な
    システム背景にする。保存値は変えず、解除時に元の選択へ戻す。
    アプリ設定と OS 設定の全 4 通りをテストする。
-3. **設定のボタンに適用する。** `GeneralSettingsView` と `HistorySettingsView` で
+3. **タイトルバーと本文をつなぐ。** `WindowBackdrop` で背景だけを上端まで広げる。
+   タイトルバーの背景を透過し、境界線を消す。タイトルやウィンドウ操作は AppKit に任せる。
+   本文の領域を保ち、共通の表示設定を SwiftUI の環境経由で子ビューに渡す。
+4. **設定のボタンに適用する。** `GeneralSettingsView` と `HistorySettingsView` で
    対象のボタンだけに `.buttonStyle(.glass)` を適用する。
    変更直後に一般タブ内で差を確認できるようにする。
    履歴サービスが利用できず履歴タブがない場合も設定できることを確認する。
-4. **履歴のバーに適用する。** `HistoryListView.searchField` と同ファイルの
+5. **履歴のバーに適用する。** `HistoryListView.searchField` と同ファイルの
    `HistoryRows.editingToolbar` で `HistoryBarStyle` を共有する。
    オンでは既存の `.bar` を外し、余白を含むバーに
    [`glassEffect`][custom] を適用する。オフでは `.identity` と `.bar` を使う。
-   各バーが共有の `SettingsService` を参照し、ウィンドウや一覧の作り直しを避ける。
+   切り替え時にウィンドウや一覧の作り直しを避ける。
    検索語、編集状態、選択件数、スクロール位置が維持されることを確認する。
-5. **最終検証と文書更新。** 各段階でコンパイル後に対象テストを実行する。
+6. **最終検証と文書更新。** 各段階でコンパイル後に対象テストを実行する。
    最終版で SwiftLint、型解析、Release ビルド、全体テストと
    `scripts/check-coverage.sh` による本体の行カバレッジ 100% を確認する。
    実装に合わせて要求定義書と README を更新し、検証結果を記録する。
@@ -78,6 +84,8 @@ macOS 標準の外観は変わりません」と表示する。
   再認証して開くと選んだ外観が反映され、履歴の内容に変更がないこと。
 
 [materials]: https://developer.apple.com/design/human-interface-guidelines/materials
+[color]: https://developer.apple.com/design/human-interface-guidelines/color
+[contrast]: https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum
 [adoption]: https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass
 [button]: https://developer.apple.com/documentation/swiftui/glassbuttonstyle
 [identity]: https://developer.apple.com/documentation/swiftui/glass/identity

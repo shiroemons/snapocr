@@ -121,10 +121,12 @@ struct GeneralSettingsView: View {
                     }
                 }
                 .pickerStyle(.segmented)
+                // 選択中はダークモードでも白文字のため、背景用の色を濃くする。
+                .tint(.selectionFill)
                 Toggle(isOn: $settingsService.isLiquidGlassEnabled) {
                     Text(String(localized: "Use Liquid Glass", bundle: bundle))
                     Text(String(
-                        localized: "Applies to some settings buttons and history bars. System controls stay the same.",
+                        localized: "Adds a glass appearance to Settings and OCR History.",
                         bundle: bundle
                     ))
                 }
@@ -153,7 +155,7 @@ struct GeneralSettingsView: View {
                         ),
                         action: onShowOnboarding
                     )
-                    .modifier(SettingsActionStyle(settings: settingsService))
+                    .modifier(SettingsActionStyle())
                 }
             }
         }

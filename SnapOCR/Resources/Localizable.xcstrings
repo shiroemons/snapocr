@@ -11,12 +11,12 @@
         }
       }
     },
-    "Applies to some settings buttons and history bars. System controls stay the same." : {
+    "Adds a glass appearance to Settings and OCR History." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "設定と履歴の一部のボタンやバーに適用します。macOS 標準の外観は変わりません。"
+            "value" : "設定と OCR 履歴のウィンドウ全体にガラスの質感を加えます。"
           }
         }
       }

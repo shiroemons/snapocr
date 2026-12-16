@@ -109,6 +109,31 @@ struct WindowLifecycleTests {
         #expect(history.recordCount() == 1)
     }
 
+    @Test func glassExtendsBehindHistoryTitleWithoutMovingContent() async throws {
+        settings.appLanguage = .english
+        let history = try HistoryService(modelContainer: makeInMemoryModelContainer())
+        let list = HistoryWindow(settingsService: settings, historyService: history)
+        let window = list.window
+        defer { window.close() }
+        let workspace = NSWorkspace.shared
+        let opaque = workspace.accessibilityDisplayShouldReduceTransparency
+            || workspace.accessibilityDisplayShouldIncreaseContrast
+        let layout = window.contentLayoutRect
+        for enabled in [true, false, true] {
+            settings.isLiquidGlassEnabled = enabled
+            let glass = enabled && !opaque
+            await waitUntil("履歴のタイトルバーに外観を反映") {
+                window.contentView?.layoutSubtreeIfNeeded()
+                return window.styleMask.contains(.fullSizeContentView)
+                    && window.titlebarAppearsTransparent == glass
+                    && window.titlebarSeparatorStyle == (glass ? .none : .automatic)
+            }
+            #expect(window.styleMask.contains([.titled, .closable, .resizable]))
+            #expect(window.contentLayoutRect == layout)
+            #expect(window.title == "OCR History")
+        }
+    }
+
     @Test func openingMenuRefreshesPermissionsAndAccessibleIcon() throws {
         let delegate = AppDelegate(
             defaults: TestUserDefaults.make(), permissionService: PermissionService { true },

@@ -1,5 +1,9 @@
 import SwiftUI
 
+extension EnvironmentValues {
+    @Entry var controlMaterial: ControlMaterial = .standard
+}
+
 enum ControlMaterial {
     case standard
     case glass
@@ -35,25 +39,17 @@ enum ControlMaterial {
 }
 
 struct SettingsActionStyle: ViewModifier {
-    let settings: SettingsService
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.controlMaterial) private var material
 
     func body(content: Content) -> some View {
-        let material = ControlMaterial(
-            glassEnabled: settings.isLiquidGlassEnabled, reduceTransparency: reduceTransparency
-        )
         material.settingsAction(content)
     }
 }
 
 struct HistoryBarStyle: ViewModifier {
-    let settings: SettingsService
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.controlMaterial) private var material
 
     func body(content: Content) -> some View {
-        let material = ControlMaterial(
-            glassEnabled: settings.isLiquidGlassEnabled, reduceTransparency: reduceTransparency
-        )
         // 検索欄のフォーカスを保つため、バー自体は条件分岐で作り直さない。
         content
             .background { material.barBackground }

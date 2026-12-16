@@ -95,7 +95,7 @@ struct HistoryRowView: View {
 
                     RelativeTimeText(date: record.timestamp, locale: settingsService.locale)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.primary.opacity(0.8))
                         .onTapGesture(perform: onCopy)
                         .accessibilityAddTraits(.isButton)
                 }

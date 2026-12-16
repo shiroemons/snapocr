@@ -66,7 +66,7 @@ struct HistoryListView: View {
                 rows(for: records)
             }
         }
-        .background { WindowBackdrop() }
+        .modifier(WindowBackdrop(settings: settingsService))
         .confirmationDialog(
             String(
                 localized: "Delete All History",
@@ -130,7 +130,7 @@ extension HistoryListView {
 
             editModeButton(records: records)
         }
-        .modifier(HistoryBarStyle(settings: settingsService))
+        .modifier(HistoryBarStyle())
     }
 
     private func editModeButton(records: [CaptureRecord]) -> some View {
@@ -142,7 +142,7 @@ extension HistoryListView {
             }
         }
         .buttonStyle(.plain)
-        .foregroundStyle(Color.accentColor)
+        .foregroundStyle(Color.accentColor.mix(with: .primary, by: 0.4))
         // 編集中に全件が消えても編集モードを抜けられるよう、編集中は無効にしない
         .disabled(records.isEmpty && !isEditing)
         .frame(width: 60)
@@ -209,6 +209,7 @@ extension HistoryListView {
 /// 一覧の行番号と一括操作の対象は、同じ検索結果から決める。
 @MainActor
 struct HistoryRows: View {
+    @Environment(\.controlMaterial) private var material
     let records: [CaptureRecord]
     let selection: HistorySelection
     let settingsService: SettingsService
@@ -235,11 +236,16 @@ struct HistoryRows: View {
                             action: row.onDelete
                         )
                     }
-                    .listRowBackground(row.isSelected ? Color.accentColor.opacity(0.12) : nil)
+                    .listRowBackground(
+                        RoundedRectangle(cornerRadius: material == .glass ? 12 : 0)
+                            .fill(Color.accentColor.opacity(row.isSelected ? 0.12 : 0))
+                            .padding(.horizontal, material == .glass ? 8 : 0)
+                    )
                 }
                 .onDelete(perform: delete)
             }
             .listStyle(.inset)
+            .scrollContentBackground(material == .glass ? .hidden : .automatic)
 
             if selection.isEditing {
                 editingToolbar
@@ -281,7 +287,7 @@ struct HistoryRows: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .modifier(HistoryBarStyle(settings: settingsService))
+        .modifier(HistoryBarStyle())
     }
 
     private func selectAllButton(isAllSelected: Bool) -> some View {
