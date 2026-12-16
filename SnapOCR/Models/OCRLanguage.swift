@@ -3,8 +3,6 @@
 //  SnapOCR
 //
 
-import Foundation
-
 enum OCRLanguageGroup: String, CaseIterable, Identifiable, Sendable {
     case english
     case eastAsian
