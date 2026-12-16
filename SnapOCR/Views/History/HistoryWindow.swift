@@ -15,7 +15,10 @@ private enum Constants {
 /// NSWindow + NSHostingView で履歴一覧画面を表示する。
 @MainActor
 final class HistoryWindow: HostingWindow {
+    private let settings: SettingsService
+
     init(settingsService settings: SettingsService, historyService: HistoryService) {
+        self.settings = settings
         let size = CGSize(width: Constants.windowWidth, height: Constants.windowHeight)
         super.init(size: size, styleMask: [.titled, .closable, .resizable], settings: settings) {
             String(localized: "OCR History", bundle: settings.localizationBundle, comment: "History window title")
@@ -24,5 +27,9 @@ final class HistoryWindow: HostingWindow {
             .frame(minWidth: Constants.windowWidth, minHeight: Constants.windowHeight)
         window.contentView = NSHostingView(rootView: rootView)
         window.contentMinSize = size
+    }
+
+    func windowDidResignKey(_: Notification) {
+        if settings.locksHistory, window.attachedSheet == nil { window.close() }
     }
 }

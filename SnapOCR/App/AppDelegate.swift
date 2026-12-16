@@ -208,6 +208,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - History Window
 
     func showHistoryWindow() {
+        if settingsService.locksHistory {
+            settingsService.authenticateHistory(presentHistory)
+        } else {
+            presentHistory()
+        }
+    }
+
+    private func presentHistory() {
         guard let historyService else { return }
         if let existing = historyWindow {
             existing.bringToFront()
@@ -277,6 +285,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let settings = settingsService
         let permission = permissionService
         observationTasks = [
+            Task { [weak self] in
+                for await locked in Observations({ settings.locksHistory }) where locked {
+                    self?.historyWindow?.window.close()
+                }
+            },
             Task { [weak self] in
                 for await mode in Observations({ settings.appearanceMode }) {
                     self?.applyAppearance(mode)

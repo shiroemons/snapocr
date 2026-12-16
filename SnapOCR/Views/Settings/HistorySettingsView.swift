@@ -31,6 +31,11 @@ final class HistoryPreferences {
         }
     }
 
+    var locked: Bool {
+        get { settingsService.locksHistory }
+        set { settingsService.changeHistoryLock(newValue) }
+    }
+
     func disableAndDelete() {
         historyService.deleteAll()
         disableSaving()
@@ -100,6 +105,11 @@ struct HistorySettingsView: View {
 
     private var storageSection: some View {
         Section(String(localized: "Storage", bundle: bundle, comment: "History storage section header")) {
+            Toggle(
+                String(localized: "Require authentication to view history", bundle: bundle),
+                isOn: $preferences.locked
+            )
+            .disabled(preferences.settingsService.authenticating)
             Toggle(
                 String(localized: "Save OCR History", bundle: bundle, comment: "Toggle for history saving"),
                 isOn: $preferences.historyEnabled

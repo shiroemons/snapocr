@@ -1,14 +1,70 @@
 import AppKit
+import LocalAuthentication
 @testable import SnapOCR
 import SwiftData
 import SwiftUI
 import Testing
+
+private final class OwnerAuthentication: LAContext {
+    var approved = false
+    var requests = 0
+
+    override func evaluatePolicy(
+        _ policy: LAPolicy,
+        localizedReason: String,
+        reply: @escaping @Sendable (Bool, (any Error)?) -> Void
+    ) {
+        #expect(policy == .deviceOwnerAuthentication)
+        #expect(!localizedReason.isEmpty)
+        requests += 1
+        Task { [approved] in reply(approved, nil) }
+    }
+}
 
 @Suite("Window lifecycle, ScreenCaptureKit and VisionKit", .serialized)
 @MainActor
 struct WindowLifecycleTests {
     private let settings = SettingsService(userDefaults: TestUserDefaults.make())
     private let permission = PermissionService(preflight: { false })
+
+    @Test func historyLockRequiresApprovalAndHidesRecentCopies() async throws {
+        let defaults = TestUserDefaults.make()
+        let delegate = AppDelegate(
+            defaults: defaults, permissionService: permission, hotkeyService: MockHotkeyService()
+        ) { _ in try HistoryService(modelContainer: makeInMemoryModelContainer()) }
+        let history = try #require(delegate.historyService)
+        let service = delegate.settingsService
+        let owner = OwnerAuthentication()
+        service.makeAuthenticationContext = { owner }
+        let preferences = HistoryPreferences(settingsService: service, historyService: history)
+        #expect(!preferences.locked)
+        owner.approved = true
+        preferences.locked = true
+        await waitUntil("履歴をロック") { preferences.locked }
+        #expect(SettingsService(userDefaults: defaults).locksHistory)
+        let menu = RecentCapturesView(settingsService: service, historyService: history, onShowHistory: {})
+        let size = NSHostingView(rootView: menu).fittingSize
+        history.addRecord(text: "非表示\n二行目\n三行目", languages: [])
+        #expect(NSHostingView(rootView: menu).fittingSize == size)
+        owner.approved = false
+        delegate.showHistoryWindow()
+        delegate.showHistoryWindow()
+        await waitUntil("認証を拒否") { !service.authenticating }
+        #expect(owner.requests == 2)
+        #expect(delegate.historyWindow == nil)
+        preferences.locked = false
+        await waitUntil("設定変更も拒否") { !service.authenticating }
+        #expect(preferences.locked)
+        owner.approved = true
+        delegate.showHistoryWindow()
+        await waitUntil("認証後の表示") { delegate.historyWindow != nil }
+        let list = try #require(delegate.historyWindow)
+        list.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification))
+        #expect(delegate.historyWindow == nil)
+        preferences.locked = false
+        await waitUntil("認証後の解除") { !preferences.locked }
+        #expect(!SettingsService(userDefaults: defaults).locksHistory)
+    }
 
     @Test func completingSetupClosesTheWindowAndPersistsCompletion() throws {
         let welcome = OnboardingWindow(settingsService: settings, permissionService: permission)
@@ -111,6 +167,11 @@ struct WindowLifecycleTests {
         }
         delegate.settingsService.appearanceMode = .system
         await waitUntil("システムの外観に戻す") { NSApp.appearance == nil }
+        let owner = OwnerAuthentication()
+        owner.approved = true
+        delegate.settingsService.makeAuthenticationContext = { owner }
+        delegate.settingsService.changeHistoryLock(true)
+        await waitUntil("ロック有効化時に既存の履歴を閉じる") { delegate.historyWindow == nil }
     }
 
     @Test func unavailableHistoryDoesNotPreventLaunchingOrChangePreferences() throws {
