@@ -35,13 +35,15 @@ final class OnboardingFlow {
 /// オンボーディングウィザードのコンテナ。ステップナビゲーションと各ステップ View を管理する。
 @MainActor
 struct OnboardingContainerView: View {
+    static let size = CGSize(width: 500, height: 500)
+
     let settingsService: SettingsService
     let permissionService: PermissionService
+    let flow: OnboardingFlow
     let onComplete: () -> Void
 
     private var bundle: Bundle { settingsService.localizationBundle }
 
-    let flow = OnboardingFlow()
     private var totalSteps: Int { OnboardingFlow.Step.allCases.count }
 
     var body: some View {
@@ -58,6 +60,7 @@ struct OnboardingContainerView: View {
                 .padding(.bottom, 24)
                 .padding(.top, 16)
         }
+        .frame(width: Self.size.width, height: Self.size.height)
         .animation(.easeInOut(duration: 0.25), value: flow.step)
     }
 
@@ -167,10 +170,10 @@ struct OnboardingContainerView: View {
 #Preview {
     OnboardingContainerView(
         settingsService: SettingsService(),
-        permissionService: PermissionService()
+        permissionService: PermissionService(),
+        flow: OnboardingFlow()
     ) {
         print("Onboarding complete")
     }
-    .frame(width: 500, height: 500)
 }
 #endif

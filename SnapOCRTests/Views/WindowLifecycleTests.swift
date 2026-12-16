@@ -9,6 +9,19 @@ struct WindowLifecycleTests {
     private let settings = SettingsService(userDefaults: TestUserDefaults.make())
     private let permission = PermissionService(preflight: { false })
 
+    @Test func completingSetupClosesTheWindowAndPersistsCompletion() throws {
+        let welcome = OnboardingWindow(settingsService: settings, permissionService: permission)
+        let host = try #require(welcome.window.contentView as? NSHostingView<OnboardingContainerView>)
+        let content = host.rootView
+        #expect(!settings.hasCompletedOnboarding)
+        content.flow.advance()
+        content.flow.advance()
+        content.flow.advance()
+        content.finish()
+        #expect(settings.hasCompletedOnboarding)
+        #expect(welcome.window.contentView == nil)
+    }
+
     @Test func windowsFollowLanguageAndReleaseContentWhenClosed() async throws {
         settings.appLanguage = .english
         let history = try HistoryService(modelContainer: makeInMemoryModelContainer())
