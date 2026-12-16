@@ -59,7 +59,7 @@
 | ホットキー | Carbon API (`RegisterEventHotKey`) | レガシーだが最も確実。アクセシビリティ権限不要、多数の実績あり |
 | データ永続化 | SwiftData | macOS 26 で安定した Apple 純正 ORM。OCR 履歴の保存に最適 |
 | リンター | SwiftLint、actionlint、ShellCheck (Homebrew) | Swift、GitHub Actions、シェルスクリプトを CI で検査 |
-| テスト | Swift Testing (`@Test` / `@Suite` / `#expect`) | Swift 6 ツールチェーン同梱、XCTest 不要。並列実行・パラメタライズドテスト対応 |
+| テスト | Swift Testing (`@Test` / `@Suite` / `#expect`) | 並列実行・パラメタライズドテスト対応。性能計測には XCTest を使用 |
 | 自動アップデート | Sparkle 2.11.0 (SPM) | EdDSA 署名、Sandbox 対応、Markdown リリースノート |
 | CI/CD | GitHub Actions (`xcode-27` runner) | ビルド・署名・公証・appcast 生成・リリースの完全自動化 |
 | パッケージ配布 | Homebrew Cask (自前 tap) | `brew install` でのインストールをサポート |
@@ -380,7 +380,7 @@ PR / push 時に実行する品質保証ワークフロー:
 
 - **静的検査**: `swiftlint --strict`、`actionlint`、`shellcheck build.sh scripts/*.sh` に加え、Debug のビルドログで `bash scripts/analyze.sh` を実行
 - **ビルド確認**: Debug の `build-for-testing` と Release の `build` は Swift の警告をエラーとする
-- **テスト実行**: `xcodebuild test-without-building` で並列実行し、`xccov` でターゲット別の行カバレッジを出力する。アプリ全体の目標は 100%
+- **テスト実行**: `xcodebuild test-without-building` で並列実行し、`xccov` でターゲット別の行カバレッジを出力する。`scripts/check-coverage.sh` は `SnapOCR.app` の実行可能行と実行行を比較し、未実行行がある場合や計測できない場合に CI を失敗させる
 - 依存解決: `-disableAutomaticPackageResolution` で `Package.resolved` の版だけを使う
 - macOS runner: `xcode-27`（`DEVELOPER_DIR` で Xcode 27.1 に固定）
 - Action は SHA で固定し、Dependabot で週次に更新を確認する
@@ -425,14 +425,14 @@ Sparkle を更新するときは、`Package.resolved` と `release.yml` の `SPA
 #### 3.11.1 フレームワーク
 
 - **Swift Testing** を使用（Swift 6 ツールチェーン同梱、追加依存不要）
-- XCTest は使用しない（新規プロジェクトのため Swift Testing に統一）
+- 履歴の処理時間とメモリ使用量は XCTest の `measure(metrics:)` で計測する
 - `@Test` / `@Suite` / `#expect` / `#require` マクロを活用
 
 #### 3.11.2 テスト構成
 
 | テスト対象 | テスト内容 | 方式 |
 |-----------|-----------|------|
-| OCR フロー | `MockOCRService` を使った `AppViewModel` の処理とエラーハンドリング（`ImageAnalyzer` の認識結果自体はテストしない） | `@Test` |
+| OCR フロー | 代替サービスでの失敗と中断、合成画像と専用ウィンドウを使った VisionKit の実認識 | `@Test` |
 | 設定管理 | UserDefaults の読み書き、デフォルト値 | `@Suite` でグループ化 |
 | クリップボード | `NSPasteboard` へのコピー処理 | `@Test` |
 | 履歴管理 | SwiftData CRUD、件数制限、検索、再コピー、暗号化と移行 | 通常はメモリ内、移行と暗号化は一時 SQLite ストアで検証 |
@@ -450,7 +450,7 @@ Sparkle を更新するときは、`Package.resolved` と `release.yml` の `SPA
 
 #### 3.11.4 実機での確認
 
-- 自動テストで合成画像の英語を VisionKit に認識させ、暗号化したメモリ内履歴 500 件の再読込・検索時間とメモリ使用量を XCTest で計測する
+- ScreenCaptureKit で自プロセスの専用ウィンドウを撮影し、英語を認識する。合成画像でも英語、縦書きの日本語、日英混在、白紙を確認する。ウィンドウ操作、撮影、実画像の認識は同じスイートで直列実行する
 - OS の許可ダイアログ、実画面のキャプチャ、多言語の認識精度、通知配信、署名済みの自動更新、VoiceOver の読み上げは別途確認する
 
 ---

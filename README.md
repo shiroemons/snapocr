@@ -76,6 +76,7 @@ SnapOCR encrypts saved OCR text with a key in the macOS Keychain. Existing sandb
 ### Prerequisites
 
 - Xcode 27.1+
+- `jq` for the line coverage check
 
 `xcodebuild` and `swiftlint` do not work while `xcode-select` points to the Command Line Tools. Check with `xcode-select -p`, and if needed set `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` for the command or switch with `sudo xcode-select -s`.
 
@@ -97,9 +98,10 @@ xcodebuild test -scheme SnapOCR -destination 'platform=macOS' \
   -disableAutomaticPackageResolution -enableCodeCoverage YES \
   -resultBundlePath "$results" CODE_SIGNING_ALLOWED=NO
 xcrun xccov view --report --only-targets "$results"
+bash scripts/check-coverage.sh "$results"
 ```
 
-Track line coverage on the app target separately from the test bundle. The goal is 100%. The tests run VisionKit on generated text, migrate a temporary SQLite store and simulate selection events. The ScreenCaptureKit test captures only its own temporary window and requires a graphical session. Capturing other apps and installing signed updates require separate validation.
+CI requires every executable line of `SnapOCR.app` to run. The coverage check uses `jq` to compare exact line counts from `xccov` and lists files with missed lines. The tests run VisionKit on generated text, migrate a temporary SQLite store and simulate selection events. The ScreenCaptureKit test captures only its own temporary window and requires a graphical session. Capturing other apps and installing signed updates require separate validation.
 
 To inspect the time and memory measurements for opening and searching 500 encrypted in-memory records, run `xcrun xcresulttool get test-results metrics --path "$results"`.
 
