@@ -1,5 +1,4 @@
 import Carbon.HIToolbox
-import Foundation
 @testable import SnapOCR
 import Testing
 

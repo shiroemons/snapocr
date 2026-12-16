@@ -3,8 +3,6 @@
 //  SnapOCR
 //
 
-import Foundation
-
 struct OCRLanguageWarning: Identifiable, Sendable {
     let id: String
     /// Localization key for the warning message.

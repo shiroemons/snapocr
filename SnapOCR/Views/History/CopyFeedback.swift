@@ -3,8 +3,9 @@
 //  SnapOCR
 //
 
+import Accessibility
+import Foundation
 import SwiftData
-import SwiftUI
 
 /// 履歴の項目をコピーし、完了表示の状態を一定時間だけ保持する。
 @Observable

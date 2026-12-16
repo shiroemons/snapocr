@@ -3,7 +3,6 @@
 //  SnapOCR
 //
 
-import SwiftData
 import SwiftUI
 
 @MainActor

@@ -1,5 +1,4 @@
 import Carbon.HIToolbox
-import Foundation
 import os
 
 @MainActor

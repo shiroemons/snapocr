@@ -1,5 +1,4 @@
 @testable import SnapOCR
-import SwiftData
 import XCTest
 
 final class HistoryPerformanceTests: XCTestCase {
