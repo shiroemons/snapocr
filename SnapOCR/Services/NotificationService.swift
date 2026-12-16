@@ -27,30 +27,31 @@ struct NotificationService: NotificationServiceProtocol {
     nonisolated private static let logger = Logger(category: "NotificationService")
     /// `UNUserNotificationCenter.delegate` は弱参照なので、ここで保持する。
     private static let foregroundPresenter = ForegroundNotificationPresenter()
+    var toast: ToastWindow = .shared
+    var deliver: @MainActor (UNNotificationRequest) -> Void = Self.sendNotification
+    var sound: @MainActor (String) -> Void = Self.playSound
 
     // MARK: - Notify
 
     func notifySuccess(text: String, settings: SettingsService) {
         if settings.isNotificationCenterEnabled {
-            Self.sendNotification(
-                body: Self.notificationBody(
-                    for: text,
-                    previewEnabled: settings.isNotificationPreviewEnabled,
-                    bundle: settings.localizationBundle
-                ),
+            let body = Self.notificationBody(
+                for: text,
+                previewEnabled: settings.isNotificationPreviewEnabled,
                 bundle: settings.localizationBundle
             )
+            deliver(Self.makeRequest(body: body, bundle: settings.localizationBundle))
         }
         if settings.isCompletionSoundEnabled {
-            Self.playSound(named: settings.completionSoundName)
+            sound(settings.completionSoundName)
         }
         if settings.isToastEnabled {
-            ToastWindow.show(text: text, bundle: settings.localizationBundle)
+            toast.show(text: text, bundle: settings.localizationBundle)
         }
     }
 
     func notifyFailure(message: String) {
-        ToastWindow.showError(message: message)
+        toast.showError(message: message)
     }
 
     // MARK: - Notification Center
@@ -68,7 +69,7 @@ struct NotificationService: NotificationServiceProtocol {
         return preview.endIndex == text.endIndex ? text : String(preview) + "…"
     }
 
-    private static func sendNotification(body: String, bundle: Bundle) {
+    private static func makeRequest(body: String, bundle: Bundle) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = String(
             localized: "Text Copied",
@@ -78,7 +79,10 @@ struct NotificationService: NotificationServiceProtocol {
         content.body = body
         content.sound = nil // Sound is handled separately
 
-        let request = UNNotificationRequest(identifier: requestID, content: content, trigger: nil)
+        return UNNotificationRequest(identifier: requestID, content: content, trigger: nil)
+    }
+
+    private static func sendNotification(_ request: UNNotificationRequest) {
         let center = UNUserNotificationCenter.current()
         center.delegate = foregroundPresenter
         // 許可の要求は、通知が初めて必要になるときまで遅らせる（既に判断済みならダイアログは出ない）
@@ -103,10 +107,10 @@ struct NotificationService: NotificationServiceProtocol {
     // MARK: - Sound
 
     static func playSound(named name: String) {
-        guard let sound = NSSound(named: NSSound.Name(name)) else {
+        guard let systemSound = NSSound(named: NSSound.Name(name)) else {
             logger.warning("Sound not found: \(name)")
             return
         }
-        sound.play()
+        systemSound.play()
     }
 }
