@@ -377,7 +377,7 @@ GitHub Environment `release` に設定する。
 
 PR / push 時に実行する品質保証ワークフロー:
 
-- **静的検査**: `swiftlint --strict`、`actionlint`、`shellcheck build.sh scripts/*.sh` を実行
+- **静的検査**: `swiftlint --strict`、`actionlint`、`shellcheck build.sh scripts/*.sh` に加え、Debug のビルドログで `bash scripts/analyze.sh` を実行
 - **ビルド確認**: Debug の `build-for-testing` と Release の `build` は Swift の警告をエラーとする
 - **テスト実行**: `xcodebuild test-without-building` で並列実行し、`xccov` でターゲット別の行カバレッジを出力する。アプリ全体の目標は 100%
 - 依存解決: `-disableAutomaticPackageResolution` で `Package.resolved` の版だけを使う
@@ -406,10 +406,9 @@ Sparkle を更新するときは、`Package.resolved` と `release.yml` の `SPA
 
 プロジェクトルートに `.swiftlint.yml` を配置:
 
-- デフォルトルールをベースに、プロジェクトに合わせてカスタマイズ
-- `disabled_rules`: 過度に厳しいルールを無効化（必要に応じて）
-- `opt_in_rules`: 未使用引数、未処理の throwing Task、通知オブザーバーの破棄、同一オペランド、不要な配列操作などを検査
-- `analyzer_rules`: `unused_import`、`typesafe_array_init`（`swiftlint analyze` 専用。CI の通常の lint には含まない）
+- 標準ルールはすべて有効。警告もエラーとして扱う
+- `opt_in_rules` でアクセシビリティ、変数の隠蔽、未使用引数、未処理の throwing Task、通知オブザーバーの破棄、同一オペランド、不要な配列操作などを検査
+- `analyzer_rules` の `capture_variable`、`typesafe_array_init`、`unused_declaration`、`unused_import` は Swift Testing のマクロ展開時の競合を避けるため、`scripts/analyze.sh` でルールごとに実行する。ルールの変更時はスクリプトも更新する
 - `excluded`: ビルド成果物、SPM の `.build/` ディレクトリを除外
 - `line_length`: warning 120 / error 160
 - `function_body_length`: warning 50 / error 100
