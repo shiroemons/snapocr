@@ -22,7 +22,9 @@ final class SelectionOverlayEventTests {
         let result = await task.value
         #expect(result == nil)
     }
+}
 
+extension WindowLifecycleTests {
     @Test func visibleOverlayTracksMovementAndEscapeDismissesIt() async throws {
         let screen = try #require(NSScreen.main)
         let window = SelectionOverlayWindow(screen: screen)
@@ -34,6 +36,7 @@ final class SelectionOverlayEventTests {
         view.updateTrackingAreas()
         view.updateTrackingAreas()
         #expect(view.trackingAreas.count == 1)
+        let start = CGPoint(x: 20, y: 30)
         view.mouseMoved(with: try mouseEvent(.mouseMoved, at: start))
         #expect(view.mouseLocation == start)
         // 静止中にもタイマーがマウス位置を更新し、再表示時の古い座標が残らないことを確認する。
@@ -46,7 +49,9 @@ final class SelectionOverlayEventTests {
         #expect(window.ignoresMouseEvents)
         #expect(view.onSelectionCancelled == nil)
     }
+}
 
+extension SelectionOverlayEventTests {
     @Test func completionReturnsDisplayGeometryAndDisarmsCancellation() async throws {
         let rect = CGRect(x: 2, y: 3, width: 50, height: 30)
         let result = await SelectionOverlayWindow.selectRegion { window in
@@ -158,20 +163,20 @@ final class SelectionOverlayEventTests {
         #expect(selections.isEmpty)
         #expect(cancellations == 0)
     }
+}
 
-    private func escapeKey() throws -> NSEvent {
-        try #require(NSEvent.keyEvent(
-            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
-            context: nil, characters: "\u{1B}", charactersIgnoringModifiers: "\u{1B}", isARepeat: false,
-            keyCode: UInt16(kVK_Escape)
-        ))
-    }
+private func escapeKey() throws -> NSEvent {
+    try #require(NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+        context: nil, characters: "\u{1B}", charactersIgnoringModifiers: "\u{1B}", isARepeat: false,
+        keyCode: UInt16(kVK_Escape)
+    ))
+}
 
-    private func mouseEvent(_ type: NSEvent.EventType, at point: CGPoint) throws -> NSEvent {
-        // イベントはビューに直接渡し、OS のイベントキューには登録しない。
-        try #require(NSEvent.mouseEvent(
-            with: type, location: point, modifierFlags: [], timestamp: 0, windowNumber: 0,
-            context: nil, eventNumber: 0, clickCount: 1, pressure: 0
-        ))
-    }
+private func mouseEvent(_ type: NSEvent.EventType, at point: CGPoint) throws -> NSEvent {
+    // イベントはビューに直接渡し、OS のイベントキューには登録しない。
+    try #require(NSEvent.mouseEvent(
+        with: type, location: point, modifierFlags: [], timestamp: 0, windowNumber: 0,
+        context: nil, eventNumber: 0, clickCount: 1, pressure: 0
+    ))
 }
