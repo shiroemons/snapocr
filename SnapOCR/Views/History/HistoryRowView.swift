@@ -46,6 +46,7 @@ struct HistoryRowView: View {
                     )
                     .frame(width: 16)
                     .onTapGesture(perform: onCopy)
+                    .accessibilityAddTraits(.isButton)
                 }
 
                 VStack(alignment: .leading, spacing: 4) {
@@ -62,6 +63,7 @@ struct HistoryRowView: View {
                         )
                         .contentShape(Rectangle())
                         .onTapGesture(perform: onCopy)
+                        .accessibilityAddTraits(.isButton)
                         .background {
                             // 展開中は切り詰められないので判定を止め、閉じたときにボタンがちらつかないよう前回の結果を残す
                             if !isExpanded { truncationDetector }
@@ -94,6 +96,7 @@ struct HistoryRowView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .onTapGesture(perform: onCopy)
+                        .accessibilityAddTraits(.isButton)
                 }
                 .animation(.easeInOut(duration: 0.25), value: isExpanded)
             }

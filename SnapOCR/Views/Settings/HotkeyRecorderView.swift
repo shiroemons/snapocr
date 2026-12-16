@@ -58,9 +58,11 @@ struct HotkeyRecorderView: View {
                 .frame(minWidth: 90)
                 .background(
                     RoundedRectangle(cornerRadius: 6)
-                        .fill(isRecording
-                              ? Color.accentColor.opacity(0.12)
-                              : Color(nsColor: .controlBackgroundColor))
+                        .fill(
+                            isRecording
+                                ? Color.accentColor.opacity(0.12)
+                                : Color(nsColor: .controlBackgroundColor)
+                        )
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 6)
