@@ -14,8 +14,8 @@ permissions:
   contents: read
 
 jobs:
-  build-and-test:
-    name: Build and Test
+  build-and-analyze:
+    name: Build and Analyze
     runs-on: xcode-27
     timeout-minutes: 30
     env:
@@ -69,13 +69,28 @@ jobs:
             -disableAutomaticPackageResolution \
             | xcbeautify --renderer github-actions
 
-      - name: Test
+  # macOS 27 の仮想 Mac には VisionKit のモデルが要求する Neural Engine がない。
+  build-and-test:
+    name: Build and Test
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build and test all suites
         run: |
-          set -o pipefail && xcodebuild test-without-building \
+          set -o pipefail && xcodebuild test \
             -scheme SnapOCR \
             -destination 'platform=macOS' \
             -enableCodeCoverage YES \
             -parallel-testing-enabled YES \
+            SWIFT_TREAT_WARNINGS_AS_ERRORS=YES \
             CODE_SIGNING_ALLOWED=NO \
             -disableAutomaticPackageResolution \
             -resultBundlePath "$RUNNER_TEMP/TestResults.xcresult" \
@@ -83,6 +98,7 @@ jobs:
 
       - name: Require full app line coverage
         run: |
+          xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/TestResults.xcresult"
           xcrun xccov view --report --only-targets "$RUNNER_TEMP/TestResults.xcresult"
           bash scripts/check-coverage.sh "$RUNNER_TEMP/TestResults.xcresult"
 
