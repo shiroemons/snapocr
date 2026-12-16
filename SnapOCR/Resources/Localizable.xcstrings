@@ -11,12 +11,12 @@
         }
       }
     },
-    "Adds a glass appearance to Settings and OCR History." : {
+    "Lets background colors show through Settings and OCR History." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "設定と OCR 履歴のウィンドウ全体にガラスの質感を加えます。"
+            "value" : "設定と OCR 履歴のウィンドウに背後の色や形が透けて見えます。"
           }
         }
       }

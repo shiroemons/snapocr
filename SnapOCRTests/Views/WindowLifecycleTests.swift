@@ -109,6 +109,14 @@ struct WindowLifecycleTests {
         #expect(history.recordCount() == 1)
     }
 
+    private func blendsBehindWindow(_ view: NSView) -> Bool {
+        if let effect = view as? NSVisualEffectView, effect.blendingMode == .behindWindow,
+           effect.material == .underWindowBackground {
+            return true
+        }
+        return view.subviews.contains { blendsBehindWindow($0) }
+    }
+
     @Test func settingsShareTheTitleBarBackgroundUnlessOpacityIsRequired() async {
         // 実行環境が常に不透明表示でも、同じウィンドウで透過と解除の両方を検証する。
         let host = NSHostingView(rootView: WindowBackground(material: .standard, isSettingsWindow: true))
@@ -124,12 +132,17 @@ struct WindowLifecycleTests {
             window.appearance = NSAppearance(named: material == .opaque ? .darkAqua : .aqua)
             host.rootView = WindowBackground(material: material, isSettingsWindow: true)
             let shared = material != .opaque
+            let glass = material == .glass
             await waitUntil("背景に合わせてタイトルバーの透過と区切り線を切り替える") {
                 host.layoutSubtreeIfNeeded()
                 return window.styleMask.contains(.fullSizeContentView)
                     && window.titlebarAppearsTransparent == shared
                     && window.titlebarSeparatorStyle == (shared ? .none : .automatic)
+                    && window.isOpaque == !glass
+                    && blendsBehindWindow(host) == glass
             }
+            #expect(window.alphaValue == 1)
+            #expect(window.backgroundColor.alphaComponent == (glass ? 0 : 1))
             #expect(window.contentLayoutRect == layout)
             #expect(window.standardWindowButton(.zoomButton)?.isEnabled == false)
             #expect(window.standardWindowButton(.miniaturizeButton)?.isEnabled == false)
@@ -142,6 +155,7 @@ struct WindowLifecycleTests {
         let list = HistoryWindow(settingsService: settings, historyService: history)
         let window = list.window
         defer { window.close() }
+        let host = try #require(window.contentView)
         let workspace = NSWorkspace.shared
         let opaque = workspace.accessibilityDisplayShouldReduceTransparency
             || workspace.accessibilityDisplayShouldIncreaseContrast
@@ -150,11 +164,15 @@ struct WindowLifecycleTests {
             settings.isLiquidGlassEnabled = enabled
             let glass = enabled && !opaque
             await waitUntil("履歴のタイトルバーに外観を反映") {
-                window.contentView?.layoutSubtreeIfNeeded()
+                host.layoutSubtreeIfNeeded()
                 return window.styleMask.contains(.fullSizeContentView)
                     && window.titlebarAppearsTransparent == glass
                     && window.titlebarSeparatorStyle == (glass ? .none : .automatic)
+                    && window.isOpaque == !glass
+                    && blendsBehindWindow(host) == glass
             }
+            #expect(window.alphaValue == 1)
+            #expect(window.backgroundColor.alphaComponent == (glass ? 0 : 1))
             #expect(window.styleMask.contains([.titled, .closable, .resizable]))
             #expect(window.contentLayoutRect == layout)
             #expect(window.title == "OCR History")

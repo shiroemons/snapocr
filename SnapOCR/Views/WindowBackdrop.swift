@@ -19,10 +19,9 @@ struct WindowBackdrop: ViewModifier {
     }
 }
 
-// Settings と NSHostingView で同じ見た目にするため、タイトルバーの背景だけを透過する。
-// タイトルの描画は AppKit に任せ、本文はセーフエリア内に残す。
-private struct TitleBarBackground: NSViewRepresentable {
-    let sharesBackground: Bool
+// 本文はセーフエリア内に保ち、背景だけをタイトルバーの下まで広げる。
+private struct WindowAppearance: NSViewRepresentable {
+    let material: ControlMaterial
     let isSettingsWindow: Bool
 
     func makeNSView(context _: Context) -> WindowObserver {
@@ -32,14 +31,14 @@ private struct TitleBarBackground: NSViewRepresentable {
     }
 
     func updateNSView(_ view: WindowObserver, context _: Context) {
-        if view.sharesBackground != sharesBackground {
-            view.sharesBackground = sharesBackground
+        if view.material != material {
+            view.material = material
         }
     }
 
     final class WindowObserver: NSView {
         var isSettingsWindow = false
-        var sharesBackground = false {
+        var material = ControlMaterial.standard {
             didSet { scheduleUpdate() }
         }
 
@@ -66,6 +65,11 @@ private struct TitleBarBackground: NSViewRepresentable {
                 window.styleMask.insert(.fullSizeContentView)
                 window.setFrame(frame, display: false)
             }
+            // 背景だけを透過し、オフやアクセシビリティ設定の変更時には標準の下地に戻す。
+            let glass = material == .glass
+            window.isOpaque = !glass
+            window.backgroundColor = glass ? .clear : .windowBackgroundColor
+            let sharesBackground = glass || (isSettingsWindow && material == .standard)
             window.titlebarAppearsTransparent = sharesBackground
             window.titlebarSeparatorStyle = sharesBackground ? .none : .automatic
             // タイトルバーの再構成で固定サイズの設定画面に拡大ボタンが復活するのを防ぐ。
@@ -77,18 +81,36 @@ private struct TitleBarBackground: NSViewRepresentable {
     }
 }
 
+private struct DesktopBackdrop: NSViewRepresentable {
+    func makeNSView(context _: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.blendingMode = .behindWindow
+        view.material = .underWindowBackground
+        view.alphaValue = 0.50
+        return view
+    }
+
+    func updateNSView(_: NSVisualEffectView, context _: Context) {}
+}
+
 struct WindowBackground: View {
     let material: ControlMaterial
     var isSettingsWindow = false
     @Environment(\.colorScheme) private var scheme
 
-    // 設定ではガラスをオフにしても淡い背景を上端までつなぐ。アクセシビリティの不透明表示は優先する。
-    private var sharesBackground: Bool {
-        material == .glass || (isSettingsWindow && material == .standard)
+    private var backgroundTint: Color {
+        guard material == .glass else { return Color(nsColor: .windowBackgroundColor) }
+        // 暗い外観で背後が白くても、履歴の日時や一括操作の文字が埋もれないようにする。
+        return scheme == .dark ? .black.opacity(0.65) : .white.opacity(0.50)
     }
 
     var body: some View {
-        Color(nsColor: .windowBackgroundColor)
+        backgroundTint
+            .background {
+                if material == .glass {
+                    DesktopBackdrop().allowsHitTesting(false)
+                }
+            }
             .overlay {
                 switch material {
                 case .glass:
@@ -105,11 +127,11 @@ struct WindowBackground: View {
                             .indigo.opacity(0.8), .blue.opacity(0.32), .teal.opacity(0.8)
                         ]
                     )
-                    .opacity(scheme == .dark ? 0.24 : 0.36)
+                    .opacity(scheme == .dark ? 0.10 : 0.16)
                     .overlay {
                         LinearGradient(
                             // ガラスのタブが明るくなるため、背面は文字と逆の明度に寄せる。
-                            colors: [scheme == .dark ? .black.opacity(0.25) : .white.opacity(0.32), .clear],
+                            colors: [scheme == .dark ? .black.opacity(0.36) : .white.opacity(0.32), .clear],
                             startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.28)
                         )
                     }
@@ -125,7 +147,7 @@ struct WindowBackground: View {
             }
             .ignoresSafeArea(.container, edges: .top)
             .background {
-                TitleBarBackground(sharesBackground: sharesBackground, isSettingsWindow: isSettingsWindow)
+                WindowAppearance(material: material, isSettingsWindow: isSettingsWindow)
             }
     }
 }

@@ -126,7 +126,7 @@ struct GeneralSettingsView: View {
                 Toggle(isOn: $settingsService.isLiquidGlassEnabled) {
                     Text(String(localized: "Use Liquid Glass", bundle: bundle))
                     Text(String(
-                        localized: "Adds a glass appearance to Settings and OCR History.",
+                        localized: "Lets background colors show through Settings and OCR History.",
                         bundle: bundle
                     ))
                     .foregroundStyle(Color.supportingText)

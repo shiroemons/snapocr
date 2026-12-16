@@ -31,12 +31,17 @@ enum ControlMaterial {
 
 struct HistoryBarStyle: ViewModifier {
     @Environment(\.controlMaterial) private var material
+    @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
         // 検索欄のフォーカスを保つため、バー自体は条件分岐で作り直さない。
         content
             .background { material.barBackground }
             .glassEffect(material == .glass ? .regular : .identity, in: .rect(cornerRadius: 16))
+            .background(
+                Color.black.opacity(material == .glass && scheme == .dark ? 0.45 : 0),
+                in: .rect(cornerRadius: 16)
+            )
             .padding(material == .glass ? 8 : 0)
     }
 }
