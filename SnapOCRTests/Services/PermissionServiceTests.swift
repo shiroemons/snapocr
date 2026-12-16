@@ -5,20 +5,32 @@ import Testing
 @Suite("PermissionService Tests")
 @MainActor
 struct PermissionServiceTests {
-    @Test func monitoringChecksOnceOnStartAndReflectsChanges() async {
+    @Test func monitoringChecksOnceOnStartAndReflectsChanges() throws {
         var checks = 0
+        var allowed = false
         let service = PermissionService {
             checks += 1
-            return checks == 2
+            return allowed
         }
         defer { service.stopMonitoring() }
-        service.startMonitoring()
-        service.startMonitoring()
+        var timers: [Timer] = []
+        service.startMonitoring { timers.append($0) }
+        service.startMonitoring { timers.append($0) }
+        #expect(timers.count == 1)
         #expect(checks == 1)
         #expect(!service.isScreenCapturePermitted)
 
-        await waitUntil("権限が付与される") { service.isScreenCapturePermitted }
+        let timer = try #require(timers.first)
+        #expect(timer.timeInterval == 2)
+        allowed = true
+        timer.fire()
+        #expect(service.isScreenCapturePermitted)
+        #expect(timer.isValid)
+        #expect(checks == 2)
+
         service.stopMonitoring()
+        #expect(!timer.isValid)
+        allowed = false
         service.startMonitoring()
         #expect(!service.isScreenCapturePermitted)
         #expect(checks == 3)
