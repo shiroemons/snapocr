@@ -8,8 +8,8 @@ import SwiftUI
 @MainActor
 struct GeneralSettingsView: View {
     let permissionService: PermissionService
-    let settingsService: SettingsService
-    let loginItemService: LoginItemService
+    @Bindable var settingsService: SettingsService
+    @Bindable var loginItemService: LoginItemService
     let onShowOnboarding: () -> Void
 
     private var bundle: Bundle { settingsService.localizationBundle }
@@ -81,10 +81,7 @@ struct GeneralSettingsView: View {
                         bundle: bundle,
                         comment: "Toggle label for launch at login setting"
                     ),
-                    isOn: Binding(
-                        get: { loginItemService.isEnabled },
-                        set: { loginItemService.setEnabled($0) }
-                    )
+                    isOn: $loginItemService.isEnabled
                 )
                 if loginItemService.requiresApproval {
                     HStack {
@@ -113,10 +110,7 @@ struct GeneralSettingsView: View {
                         bundle: bundle,
                         comment: "Appearance picker label in General settings"
                     ),
-                    selection: Binding(
-                        get: { settingsService.appearanceMode },
-                        set: { settingsService.appearanceMode = $0 }
-                    )
+                    selection: $settingsService.appearanceMode
                 ) {
                     ForEach(AppearanceMode.allCases) { mode in
                         Text(mode.displayName(bundle: bundle)).tag(mode)
@@ -125,10 +119,7 @@ struct GeneralSettingsView: View {
                 .pickerStyle(.segmented)
                 Picker(
                     String(localized: "Language", bundle: bundle, comment: "Language picker label in General settings"),
-                    selection: Binding(
-                        get: { settingsService.appLanguage },
-                        set: { settingsService.appLanguage = $0 }
-                    )
+                    selection: $settingsService.appLanguage
                 ) {
                     ForEach(AppLanguage.allCases) { language in
                         Text(language.displayName(bundle: bundle)).tag(language)

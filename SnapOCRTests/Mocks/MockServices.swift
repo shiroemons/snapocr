@@ -174,6 +174,12 @@ final class MockHotkeyService: HotkeyServiceProtocol {
 
 @MainActor
 final class MockLoginItemRegistering: LoginItemRegistering {
+    private(set) static var openCount = 0
+
+    static func openSystemSettingsLoginItems() {
+        openCount += 1
+    }
+
     var status: SMAppService.Status
     /// 登録に成功した後の状態。ユーザーの許可待ちを再現するときに `.requiresApproval` を入れる。
     var statusAfterRegister = SMAppService.Status.enabled
