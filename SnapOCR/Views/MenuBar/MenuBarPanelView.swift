@@ -80,21 +80,20 @@ struct MenuBarPanelView: View {
 }
 
 #if DEBUG
-private func makePreviewContainer() -> ModelContainer {
+private func makePreviewHistory() -> HistoryService {
     do {
-        return try ModelContainer(
+        let container = try ModelContainer(
             for: CaptureRecord.self,
             configurations: .init(isStoredInMemoryOnly: true)
         )
+        return try HistoryService(modelContainer: container)
     } catch {
         fatalError("Preview ModelContainer failed: \(error)")
     }
 }
 
 #Preview {
-    let historyService = HistoryService(
-        modelContainer: makePreviewContainer()
-    )
+    let historyService = makePreviewHistory()
     MenuBarPanelView(
         permissionService: PermissionService(),
         settingsService: SettingsService(),

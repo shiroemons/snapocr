@@ -149,7 +149,9 @@
   - タイムスタンプ
   - 認識言語（OCR 実行時に設定中の言語）
 - キャプチャ画像は保存しない（テキストのみ）
-- 保存先: アプリのサンドボックス内（SwiftData）。`~/Library/Containers/com.shiroemons.snapocr/Data/Library/Application Support/default.store` に平文の SQLite で保存する（暗号化なし）
+- 保存先はサンドボックス内の SwiftData ストア（`~/Library/Containers/com.shiroemons.snapocr/Data/Library/Application Support/default.store`）。認識本文をレコードごとに AES-256-GCM で暗号化し、鍵は macOS キーチェーンに保存する。時刻・言語は暗号化しない。検索時はメモリ上で復号する
+- 既存のサンドボックス内の平文は初回読込時にまとめて暗号化する。旧バージョンでは復号できず、バックアップや SQLite の未使用領域等に旧データが残る可能性がある
+- 起動時に鍵を取得できない場合や移行に失敗した場合は警告を表示し、終了までメモリ内だけで履歴を管理する。暗号化済みの履歴に対して代替鍵は生成しない
 - v1.0.0 以前の非 Sandbox 版の履歴（`~/Library/Application Support/default.store`）は移行しない（ファイル名が共有名で、他アプリのものの可能性があるため）
 
 #### 3.4.2 履歴一覧
@@ -433,7 +435,7 @@ Sparkle を更新するときは、`Package.resolved` と `release.yml` の `SPA
 | OCR フロー | `MockOCRService` を使った `AppViewModel` の処理とエラーハンドリング（`ImageAnalyzer` の認識結果自体はテストしない） | `@Test` |
 | 設定管理 | UserDefaults の読み書き、デフォルト値 | `@Suite` でグループ化 |
 | クリップボード | `NSPasteboard` へのコピー処理 | `@Test` |
-| 履歴管理 | SwiftData CRUD、件数制限、検索、再コピー | テストごとにメモリ内ストアを使用 |
+| 履歴管理 | SwiftData CRUD、件数制限、検索、再コピー、暗号化と移行 | 通常はメモリ内、移行と暗号化は一時 SQLite ストアで検証 |
 | 画面 | 日英のレイアウト、ドラッグ確定・キャンセル、権限状態の監視 | SwiftUI と合成した AppKit イベント |
 | Sparkle 設定 | appcast URL、公開鍵、署名検証とパッケージ更新の設定 | `@Test` |
 | ホットキー | キーコンビネーションの登録・解除、割り当て規則の判定 | `@Test` |

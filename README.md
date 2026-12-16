@@ -53,7 +53,7 @@ Download the latest `.dmg` from [Releases](https://github.com/shiroemons/snapocr
 
 Press Escape to cancel selection. In Settings you can change the shortcut, recognition languages, notifications and history limit.
 
-History stores unencrypted text in the app sandbox. For sensitive text, turn off **Save OCR History** and choose whether to delete existing records. Notification previews are off by default. Screen Toast is a separate option that displays recognized text when enabled. See the [privacy policy](PRIVACY.md) for clipboard and storage details.
+SnapOCR encrypts saved OCR text with a key in the macOS Keychain. Existing sandbox history is migrated on first successful open. Back up the store and Keychain together before upgrading. Older versions cannot read encrypted entries. For sensitive text, turn off **Save OCR History** and choose whether to delete existing records. Notification previews are off by default. Screen Toast is a separate option that displays recognized text when enabled. See the [privacy policy](PRIVACY.md) for clipboard and storage details.
 
 ## Tech Stack
 

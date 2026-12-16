@@ -20,21 +20,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) lazy var settingsService = SettingsService()
     let loginItemService = LoginItemService()
     private(set) lazy var updateService = UpdateService()
-    private(set) lazy var historyService = HistoryService(modelContainer: makeModelContainer())
+    private(set) lazy var historyService = makeHistoryService()
     private var isHistoryPersistent = true
 
-    private func makeModelContainer() -> ModelContainer {
+    private func makeHistoryService() -> HistoryService {
         if !Self.isRunningTests {
             do {
-                return try ModelContainer(for: CaptureRecord.self)
+                return try HistoryService(modelContainer: ModelContainer(for: CaptureRecord.self))
             } catch {
-                Self.logger.error("ModelContainer failed, falling back to in-memory: \(error.localizedDescription)")
+                Self.logger.error("History unavailable: \(error.localizedDescription, privacy: .private)")
                 isHistoryPersistent = false
             }
         }
         do {
             let config = ModelConfiguration(isStoredInMemoryOnly: true)
-            return try ModelContainer(for: CaptureRecord.self, configurations: config)
+            return try HistoryService(modelContainer: ModelContainer(for: CaptureRecord.self, configurations: config))
         } catch {
             Self.logger.critical(
                 "In-memory ModelContainer creation failed: \(error.localizedDescription)"
