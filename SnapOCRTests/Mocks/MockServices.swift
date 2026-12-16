@@ -9,6 +9,7 @@ import ServiceManagement
 final class MockOCRService: OCRServiceProtocol {
     var recognizeTextResult = "Mocked OCR text"
     var recognizeTextError: (any Error)?
+    var onRecognize: (() -> Void)?
     private(set) var recognizeTextCallCount = 0
     private(set) var lastRecognizeImage: CGImage?
     private(set) var lastRecognizeLanguages: [String]?
@@ -17,6 +18,7 @@ final class MockOCRService: OCRServiceProtocol {
         recognizeTextCallCount += 1
         lastRecognizeImage = image
         lastRecognizeLanguages = languages
+        onRecognize?()
         if let recognizeTextError { throw recognizeTextError }
         return recognizeTextResult
     }

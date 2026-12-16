@@ -102,6 +102,7 @@ final class SelectionOverlayWindow: NSWindow {
 extension SelectionOverlayWindow {
     @MainActor
     static func selectRegion() async -> SelectionResult? {
+        guard !Task.isCancelled else { return nil }
         let mouseLocation = NSEvent.mouseLocation
         // CGRect.contains は上端の maxY を含まないが、AppKit のマウス座標は画面の上端で maxY になる
         guard let screen = NSScreen.screens.first(where: { NSMouseInRect(mouseLocation, $0.frame, false) })
@@ -115,27 +116,31 @@ extension SelectionOverlayWindow {
             return nil
         }
 
-        return await withCheckedContinuation { continuation in
-            let window = SelectionOverlayWindow(screen: screen)
-
-            // このウィンドウを保持するのは下のコールバックだけなので、選択が終わるまで生存させるために強参照でキャプチャする。
-            // 循環参照は dismiss() がコールバックを nil にして解く
-            window.overlayView.onSelectionCompleted = { rect in
-                window.dismiss()
-                continuation.resume(returning: SelectionResult(
-                    rect: rect,
-                    displayID: screenNumber,
-                    screenSize: screen.frame.size,
-                    scaleFactor: screen.backingScaleFactor
-                ))
+        let window = SelectionOverlayWindow(screen: screen)
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                window.overlayView.onSelectionCompleted = { rect in
+                    window.dismiss()
+                    continuation.resume(returning: SelectionResult(
+                        rect: rect,
+                        displayID: screenNumber,
+                        screenSize: screen.frame.size,
+                        scaleFactor: screen.backingScaleFactor
+                    ))
+                }
+                window.overlayView.onSelectionCancelled = {
+                    window.dismiss()
+                    continuation.resume(returning: nil)
+                }
+                if Task.isCancelled {
+                    window.overlayView.onSelectionCancelled?()
+                } else {
+                    window.show()
+                }
             }
-
-            window.overlayView.onSelectionCancelled = {
-                window.dismiss()
-                continuation.resume(returning: nil)
-            }
-
-            window.show()
+        } onCancel: {
+            // マウス操作との競合時も、先に dismiss した側だけが継続を再開する。
+            Task { @MainActor in window.overlayView.onSelectionCancelled?() }
         }
     }
 }

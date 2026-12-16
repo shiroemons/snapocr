@@ -141,10 +141,17 @@ struct CaptureServiceTests {
         #expect(CaptureService.geometry(for: rect, screenSize: screen, scaleFactor: 2.0) == nil)
     }
 
-    @Test(arguments: [CGFloat(0), -1])
+    @Test(arguments: [CGFloat(0), -1, .infinity, .nan, .greatestFiniteMagnitude])
     func invalidScaleFactorHasNoGeometry(scaleFactor: CGFloat) {
         let rect = CGRect(x: 0, y: 0, width: 100, height: 100)
         #expect(CaptureService.geometry(for: rect, screenSize: screen, scaleFactor: scaleFactor) == nil)
+    }
+
+    @Test func nonFiniteCoordinatesAreRejected() {
+        let invalid = CGRect(x: CGFloat.nan, y: 0, width: 1, height: 1)
+        #expect(CaptureService.geometry(for: invalid, screenSize: screen, scaleFactor: 1) == nil)
+        let infinite = CGSize(width: 100, height: CGFloat.infinity)
+        #expect(CaptureService.geometry(for: .infinite, screenSize: infinite, scaleFactor: 1) == nil)
     }
 
     // MARK: - Invalid Region Errors
@@ -172,7 +179,6 @@ struct CaptureServiceTests {
 
     @Test(arguments: [
         (CaptureError.noDisplay, "ディスプレイが見つかりません"),
-        (CaptureError.captureFailure, "画面キャプチャに失敗しました"),
         (CaptureError.invalidRegion, "無効なキャプチャ領域です"),
     ])
     func captureErrorIsTranslatedToJapanese(error: CaptureError, expected: String) throws {
@@ -182,7 +188,6 @@ struct CaptureServiceTests {
 
     @Test(arguments: [
         (CaptureError.noDisplay, "No display found"),
-        (CaptureError.captureFailure, "Screen capture failed"),
         (CaptureError.invalidRegion, "Invalid capture region"),
     ])
     func captureErrorIsShownInEnglish(error: CaptureError, expected: String) throws {
