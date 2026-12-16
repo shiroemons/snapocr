@@ -20,9 +20,9 @@ SnapOCR is a lightweight macOS menu bar app that captures any text on your scree
 - **Instant OCR** — Powered by Apple VisionKit (ImageAnalyzer), runs entirely on-device
 - **Vertical Text Support** — Handles Japanese vertical writing (縦書き) natively
 - **Clipboard Copy** — Recognized text is copied to clipboard automatically
-- **Capture History** — Browse and re-copy past OCR results
+- **Capture History** — Search, re-copy and delete OCR results. History is on by default and keeps the latest 100 entries
 - **No Image Saved** — Captured images are processed in memory only, never written to disk
-- **Privacy First** — All processing happens on-device. No network requests except update checks
+- **Privacy** — OCR runs on-device. Network access is used for update checks and downloads
 - **Bilingual UI** — Japanese and English
 
 ## Install
@@ -51,7 +51,9 @@ Download the latest `.dmg` from [Releases](https://github.com/shiroemons/snapocr
 4. Drag to select a region containing text
 5. The recognized text is copied to your clipboard — just `⌘V` to paste
 
-The hotkey can be customized in Settings.
+Press Escape to cancel selection. In Settings you can change the shortcut, recognition languages, notifications and history limit.
+
+History stores unencrypted text in the app sandbox. For sensitive text, turn off **Save OCR History** and choose whether to delete existing records. Notification previews are off by default. Screen Toast is a separate option that displays recognized text when enabled. See the [privacy policy](PRIVACY.md) for clipboard and storage details.
 
 ## Tech Stack
 
@@ -64,8 +66,8 @@ The hotkey can be customized in Settings.
 | Screen Capture | ScreenCaptureKit |
 | Global Hotkey | Carbon API (RegisterEventHotKey) |
 | Data | SwiftData |
-| Auto-Update | Sparkle 2.10+ |
-| Linter | SwiftLint (Homebrew) |
+| Auto-Update | Sparkle 2.11.0 (Swift Package Manager) |
+| Linters | SwiftLint, actionlint and ShellCheck |
 | Testing | Swift Testing |
 | CI/CD | GitHub Actions |
 
@@ -85,21 +87,29 @@ cd snapocr
 open SnapOCR.xcodeproj
 ```
 
-Build and run with `⌘R` in Xcode.
+Build and run with `⌘R` in Xcode. Debug builds use the name **SnapOCR Dev** and a separate bundle identifier. Automatic update checks are disabled in Debug.
 
 ### Test
 
 ```bash
-xcodebuild test -scheme SnapOCR -destination 'platform=macOS'
+results="$(mktemp -d)/TestResults.xcresult"
+xcodebuild test -scheme SnapOCR -destination 'platform=macOS' \
+  -disableAutomaticPackageResolution -enableCodeCoverage YES \
+  -resultBundlePath "$results" CODE_SIGNING_ALLOWED=NO
+xcrun xccov view --report --only-targets "$results"
 ```
+
+Track line coverage on the app target separately from the test bundle. The goal is 100%. The tests use in-memory history, synthetic selection events and mock capture services. A live ScreenCaptureKit capture, VisionKit recognition and signed update require separate validation.
 
 ### Lint
 
-CI installs SwiftLint with Homebrew and runs it in strict mode. To run it locally:
+CI treats Swift warnings and SwiftLint violations as errors. It also checks workflow definitions and shell scripts.
 
 ```bash
-brew install swiftlint
+brew install swiftlint actionlint shellcheck
 swiftlint --strict
+actionlint
+shellcheck build.sh scripts/*.sh
 ```
 
 ## Documentation

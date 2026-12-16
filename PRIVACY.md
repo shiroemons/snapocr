@@ -1,10 +1,10 @@
 # Privacy Policy
 
-Last updated: 2026-11-06
+Last updated: 2026-12-16
 
 ## Overview
 
-SnapOCR is designed with privacy as a core principle. All text recognition processing happens entirely on your device using Apple's VisionKit framework (`ImageAnalyzer`). SnapOCR does not send your data to external servers.
+Text recognition runs entirely on your device using Apple's VisionKit framework (`ImageAnalyzer`). SnapOCR never uploads screenshots or recognized text.
 
 ## Data Collection
 
@@ -15,14 +15,13 @@ SnapOCR is designed with privacy as a core principle. All text recognition proce
 - **Screen captures**: Captured images are processed in memory only and are never saved to disk
 - **OCR results**: Recognized text is copied to the system clipboard. It is also stored locally if the history feature is enabled (see [Data Storage](#data-storage))
 - **App settings**: Your preferences (hotkey, notification settings, etc.) are stored locally
-- **Notifications**: By default, a notification shows only the number of copied characters. The beginning of the OCR text appears in the notification body only when you enable the preview
+- **Notifications**: By default, a notification shows only the number of copied characters. Enabling previews displays up to 100 characters in Notification Center. The separate Screen Toast option is off by default and can display up to 500 characters on screen, including during screen sharing
 
 ### What SnapOCR does NOT do
 
 - Does not send captured images or OCR results to any server
 - Does not collect usage analytics or crash reports
 - Does not track your behavior
-- Does not share any data with third parties
 - Does not access your files, contacts, or other personal information
 
 ## Clipboard
@@ -31,9 +30,7 @@ SnapOCR places OCR text on the system clipboard so you can paste it. Once it is 
 
 ## Network Access
 
-SnapOCR makes network requests only for the following purpose:
-
-- **Update checks**: Sparkle framework periodically checks for app updates by fetching an appcast XML file over HTTPS. No personal data is transmitted during this process.
+Sparkle checks for updates by requesting a signed feed over HTTPS and downloads updates from GitHub Releases. These requests expose the network address and standard request metadata to the hosting services. They do not contain screenshots, OCR history or clipboard contents.
 
 ## Permissions
 
@@ -43,7 +40,7 @@ SnapOCR requires the following macOS permissions:
 |-----------|---------|
 | Screen Recording | Required to capture screen regions for OCR processing |
 | Notifications | Optional, used to notify when text is copied to clipboard |
-| Outgoing Network | Used only for Sparkle update checks |
+| Outgoing Network | Used for Sparkle update checks and downloads |
 
 ## Data Storage
 
@@ -60,7 +57,7 @@ Versions 1.0.0 and earlier ran without the App Sandbox and saved history to `~/L
 
 ## Data Deletion
 
-- You can clear OCR history at any time from the app's Settings
+- You can clear OCR history from Settings. This does not clear your clipboard, clipboard manager or previously delivered notifications
 - Moving the app to the Trash does not remove its sandbox container. To remove the data, run `brew uninstall --cask --zap snapocr` or delete `~/Library/Containers/com.shiroemons.snapocr` manually
 
 ## Open Source

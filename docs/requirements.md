@@ -41,7 +41,7 @@
 - OCR 処理はすべてオンデバイスで完結し、外部サーバーへのデータ送信は行わない
 - キャプチャ画像はメモリ上でのみ処理し、ディスクに保存しない
 - OCR 履歴はローカルのアプリサンドボックス内のみに保存
-- ネットワーク通信は Sparkle アップデートチェック（appcast.xml の取得）のみ
+- ネットワーク通信は Sparkle の更新確認と更新ファイルのダウンロードに限る
 - 個人情報の収集・分析・第三者提供は一切行わない
 
 ---
@@ -58,9 +58,9 @@
 | スクリーンキャプチャ | ScreenCaptureKit | macOS 12.3+ のモダンな画面キャプチャ API |
 | ホットキー | Carbon API (`RegisterEventHotKey`) | レガシーだが最も確実。アクセシビリティ権限不要、多数の実績あり |
 | データ永続化 | SwiftData | macOS 26 で安定した Apple 純正 ORM。OCR 履歴の保存に最適 |
-| リンター | SwiftLint (Homebrew) | `.swiftlint.yml` の設定を使い、CI で strict モードを実行 |
+| リンター | SwiftLint、actionlint、ShellCheck (Homebrew) | Swift、GitHub Actions、シェルスクリプトを CI で検査 |
 | テスト | Swift Testing (`@Test` / `@Suite` / `#expect`) | Swift 6 ツールチェーン同梱、XCTest 不要。並列実行・パラメタライズドテスト対応 |
-| 自動アップデート | Sparkle 2.10+ (SPM) | macOS Tahoe 対応済み、EdDSA 署名、Sandbox 対応、Markdown リリースノート |
+| 自動アップデート | Sparkle 2.11.0 (SPM) | EdDSA 署名、Sandbox 対応、Markdown リリースノート |
 | CI/CD | GitHub Actions (`xcode-27` runner) | ビルド・署名・公証・appcast 生成・リリースの完全自動化 |
 | パッケージ配布 | Homebrew Cask (自前 tap) | `brew install` でのインストールをサポート |
 | ビルドシステム | Xcode 27.1+ / Swift Package Manager | CI とリリースも Xcode 27.1 に固定。依存は `Package.resolved` で固定 |
@@ -113,9 +113,9 @@
 
 | 通知方法 | 説明 | デフォルト |
 |----------|------|-----------|
-| macOS 通知センター | `UserNotifications` で通知。本文は既定で文字数のみ。プレビューを有効にしたときだけ認識テキストの先頭を表示（プレビューは既定 OFF） | ON |
+| macOS 通知センター | `UserNotifications` で通知。本文は既定で文字数のみ。プレビューを有効にしたときだけ認識テキストの先頭 100 文字までを表示 | ON |
 | コピー完了音 | システムサウンド or カスタムサウンドを再生 | ON |
-| 画面トースト | 画面右上に一時的なフローティングウィンドウで結果を表示（2〜3秒で自動消去） | OFF |
+| 画面トースト | 通知センターのプレビューとは独立して、先頭 500 文字を上限に最大 5 行を画面右上に表示。2.5 秒後にフェードアウト | OFF |
 | 通知なし | 上記すべて無効 | — |
 
 上記の設定はコピー完了の通知に適用する。処理の失敗はトーストで常に表示する（トースト設定の ON/OFF に関係なく）。
@@ -163,15 +163,15 @@
 
 #### 3.5.1 アップデート基盤
 
-- Sparkle 2.10+ を Swift Package Manager で導入
+- Sparkle 2.11.0 を Swift Package Manager で導入
 - EdDSA (Ed25519) 署名によるアップデートの検証
 - Apple Code Signing（Developer ID）によるノータリゼーション
 - HTTPS 経由の appcast フィード配信
-- appcast.xml も `sign_update` で署名して配信し、`SURequireSignedFeed` で署名の検証を必須にする
+- `SURequireSignedFeed` と `SUVerifyUpdateBeforeExtraction` を有効にし、フィードと展開前の更新ファイルの署名を検証する。配布は DMG に限定し、`SUAllowsPackageUpdates` を無効にする
 
 #### 3.5.2 アップデートの振る舞い
 
-- アプリ起動時にバックグラウンドでアップデートチェック（デフォルト: 24時間ごと）
+- 配布版は起動時に Sparkle を開始し、ユーザーの自動確認設定と確認間隔に従う。Debug 版は自動確認を開始しない
 - 新バージョン検出時にリリースノート付きのアップデートダイアログを表示
 - リリースノートは Markdown 形式で記述（Sparkle の Markdown サポートを活用）
 - ユーザーの任意でアップデートをインストール（自動インストールは設定で切替可能）
@@ -206,7 +206,7 @@
 #### 3.6.2 権限状態の監視
 
 - `CGPreflightScreenCaptureAccess()` で画面収録権限の有効/無効をチェック
-- オンボーディング中はポーリング（2秒間隔）で権限状態を監視し、ユーザーがシステム設定で許可した瞬間にUIへ反映
+- オンボーディングの権限設定ステップを表示中は、2 秒間隔で権限状態を確認し、変化を UI に反映する
 - 権限が有効になるまで「次へ」ボタンは非活性（ただし「スキップ」リンクで先に進むことも可能）
 
 #### 3.6.3 オンボーディングの再表示条件
@@ -348,13 +348,13 @@ shiroemons/homebrew-tap/
 | 6 | コード署名と検証 | `scripts/sign-app.sh` で Sparkle の `Installer.xpc` → `Downloader.xpc` → `Autoupdate` → `Updater.app` → フレームワーク → アプリ本体の順に `--options runtime` で署名（`--deep` は使わない）。`codesign --verify --deep --strict` と entitlements（App Sandbox、`get-task-allow` なし、Sparkle の mach-lookup 例外）を検査 |
 | 7 | ノータリゼーション | `xcrun notarytool submit --wait` → `xcrun stapler staple` → `spctl` で検証 |
 | 8 | DMG 作成 | `scripts/create-dmg.sh` で生成し、DMG 自体を署名 → ノータリゼーション → ステープル → `spctl` で検証 |
-| 9 | GitHub Release アップロード | リリースが既にあれば `gh release upload --clobber`、なければ `gh release create --verify-tag --generate-notes` で DMG を添付 |
-| 10 | appcast 生成 | GitHub Release の本文を DMG と同じベース名の `.md` に保存し、`generate_appcast --embed-release-notes` で Markdown のまま埋め込む。生成した appcast.xml を `sign_update` で署名 |
+| 9 | GitHub Release アップロード | 未公開なら DMG を添付し、既存の DMG は署名チームと公証を検証して再利用 |
+| 10 | appcast 生成 | `generate_appcast --embed-release-notes` で GitHub Release の本文を埋め込んで署名。Bundle ID とバージョンを照合し、`sign_update --verify` でフィードの署名を検証 |
 | 11 | appcast デプロイ | appcast.xml を `shiroemons/appcast` リポジトリの `snapocr/` ディレクトリに SSH デプロイキーで push → GitHub Pages で配信（DMG の URL は GitHub Releases を参照）。GitHub の ed25519 ホスト鍵を固定する |
 | 12 | Homebrew tap 更新 | `shiroemons/homebrew-tap` の `Casks/snapocr.rb` を新バージョン + SHA256 で更新して直接 push。トークンは `gh auth setup-git` 経由で渡す |
-| 13 | 後片付け | 一時キーチェーンを削除（失敗時も実行） |
+| 13 | 後片付け | 一時キーチェーンを削除し、元の検索リストを復元（失敗時も実行） |
 
-同じタグでの再実行は、DMG の差し替え、appcast と Cask の更新をやり直すだけで、リリースとタグは削除しない。最新でないタグの再実行は、appcast と Cask を巻き戻さないよう失敗させる。
+同じタグで再実行しても公開済みの DMG は差し替えない。差し替えが必要な場合は新しいバージョンを発行する。最新でないタグの再実行は、appcast と Cask を巻き戻さないよう失敗させる。
 
 #### 3.9.3 GitHub Secrets
 
@@ -375,9 +375,9 @@ GitHub Environment `release` に設定する。
 
 PR / push 時に実行する品質保証ワークフロー:
 
-- **SwiftLint**: Homebrew で導入し、CI で `swiftlint --strict` を実行。violation があれば CI を fail
-- **ビルド確認**: `xcodebuild build` で Release / Debug 両構成のビルドを検証
-- **テスト実行**: `xcodebuild test` で Swift Testing ベースのテストを実行（`-parallel-testing-enabled YES`）
+- **静的検査**: `swiftlint --strict`、`actionlint`、`shellcheck build.sh scripts/*.sh` を実行
+- **ビルド確認**: Debug の `build-for-testing` と Release の `build` は Swift の警告をエラーとする
+- **テスト実行**: `xcodebuild test-without-building` で並列実行し、`xccov` でターゲット別の行カバレッジを出力する。アプリ全体の目標は 100%
 - 依存解決: `-disableAutomaticPackageResolution` で `Package.resolved` の版だけを使う
 - macOS runner: `xcode-27`（`DEVELOPER_DIR` で Xcode 27.1 に固定）
 - Action は SHA で固定し、Dependabot で週次に更新を確認する
@@ -406,8 +406,8 @@ Sparkle を更新するときは、`Package.resolved` と `release.yml` の `SPA
 
 - デフォルトルールをベースに、プロジェクトに合わせてカスタマイズ
 - `disabled_rules`: 過度に厳しいルールを無効化（必要に応じて）
-- `opt_in_rules`: `sorted_imports`, `vertical_whitespace_closing_braces` 等を有効化
-- `analyzer_rules`: `unused_import`（`swiftlint analyze` でだけ実行され、CI の `swiftlint --strict` では実行されない）
+- `opt_in_rules`: 未使用引数、未処理の throwing Task、通知オブザーバーの破棄、同一オペランド、不要な配列操作などを検査
+- `analyzer_rules`: `unused_import`、`typesafe_array_init`（`swiftlint analyze` 専用。CI の通常の lint には含まない）
 - `excluded`: ビルド成果物、SPM の `.build/` ディレクトリを除外
 - `line_length`: warning 120 / error 160
 - `function_body_length`: warning 50 / error 100
@@ -433,8 +433,9 @@ Sparkle を更新するときは、`Package.resolved` と `release.yml` の `SPA
 | OCR フロー | `MockOCRService` を使った `AppViewModel` の処理とエラーハンドリング（`ImageAnalyzer` の認識結果自体はテストしない） | `@Test` |
 | 設定管理 | UserDefaults の読み書き、デフォルト値 | `@Suite` でグループ化 |
 | クリップボード | `NSPasteboard` へのコピー処理 | `@Test` |
-| 履歴管理 | SwiftData CRUD、件数制限、検索 | `@Suite(.serialized)` で直列実行 |
-| Sparkle 設定 | appcast URL の設定、アップデーターの生成 | `@Test` |
+| 履歴管理 | SwiftData CRUD、件数制限、検索、再コピー | テストごとにメモリ内ストアを使用 |
+| 画面 | 日英のレイアウト、ドラッグ確定・キャンセル、権限状態の監視 | SwiftUI と合成した AppKit イベント |
+| Sparkle 設定 | appcast URL、公開鍵、署名検証とパッケージ更新の設定 | `@Test` |
 | ホットキー | キーコンビネーションの登録・解除、割り当て規則の判定 | `@Test` |
 
 #### 3.11.3 テスト方針
@@ -445,10 +446,10 @@ Sparkle を更新するときは、`Package.resolved` と `release.yml` の `SPA
 - `#require` でテスト前提条件のバリデーション（失敗時は即テスト中断）
 - パラメタライズドテストで設定値の境界（履歴件数の範囲など）を確認
 
-#### 3.11.4 テスト対象外（v1.0 時点）
+#### 3.11.4 別途確認する項目
 
-- UI テスト（Swift Testing は現時点で UI テスト未サポート。必要に応じて XCUITest で補完）
-- パフォーマンステスト（Swift Testing 未サポート。必要に応じて XCTest `measure {}` で補完）
+- OS の許可ダイアログ、実画面のキャプチャ、VisionKit の認識精度、通知配信、署名済みの自動更新
+- VoiceOver での読み上げ、実機での応答時間とメモリ使用量
 
 ---
 
@@ -467,10 +468,10 @@ Sparkle を更新するときは、`Package.resolved` と `release.yml` の `SPA
 
 - スクリーンキャプチャには **画面収録権限** が必要（`CGPreflightScreenCaptureAccess` / `CGRequestScreenCaptureAccess`）
 - 初回起動時にオンボーディングウィンドウで権限設定をガイド（→ 3.6 参照）
-- アプリ動作中も権限状態を定期監視し、無効時は警告を表示（→ 3.7 参照）
+- 起動・再アクティブ化・メニュー表示・キャプチャ開始時に権限を確認し、無効時は警告を表示（→ 3.7 参照）
 - キャプチャ画像は一切ディスク保存しない
 - OCR 処理はすべてオンデバイスで完結（ネットワーク通信なし）
-- アップデートチェック時のみ HTTPS で appcast サーバーに接続（Sparkle による EdDSA + Code Signing 検証）
+- 更新確認と DMG の取得に HTTPS を使い、Sparkle で EdDSA とコード署名を検証する
 - 履歴データはアプリサンドボックス内のみに保存
 
 ### 4.3 アクセシビリティ
@@ -628,8 +629,8 @@ Sparkle を更新するときは、`Package.resolved` と `release.yml` の `SPA
 |------|------|------|
 | 画面収録 (Screen Recording) | スクリーンキャプチャ取得 | ✅ |
 | アクセシビリティ (Accessibility) | Carbon API 方式では不要 | — |
-| 通知 (Notifications) | 通知センターへの通知送信 | ✅ |
-| ネットワーク (Outgoing Connections) | Sparkle アップデートチェック（HTTPS） | ✅ |
+| 通知 (Notifications) | 通知センターへの通知送信 | 任意 |
+| ネットワーク (Outgoing Connections) | Sparkle の更新確認とダウンロード（HTTPS） | ✅ |
 
 配布版の entitlements は App Sandbox、Outgoing Connections、Sparkle の Installer サービス用の mach-lookup 例外（`<bundle id>-spks` / `-spki`）を含み、`get-task-allow` を含まない（リリース時に `scripts/sign-app.sh` で検査する）。
 
@@ -680,7 +681,7 @@ Carbon API (`RegisterEventHotKey` / `UnregisterEventHotKey`) を採用する。
 ### 7.5 App Sandbox との兼ね合い
 
 - 配布版は直接配布（Sparkle）でも App Sandbox を有効にする
-- Sparkle 2.10 は XPC Services による Sandbox 対応済み。Installer サービスを有効にし、mach-lookup 例外を entitlements に加える。Downloader サービスは Outgoing Connections を持つので使わない
+- Sparkle の Installer サービスを有効にし、mach-lookup 例外を entitlements に加える。アプリ本体に Outgoing Connections があるため Downloader サービスは使わない
 - Sparkle の部品は必要な entitlements が異なるため、公式手順の順序で内側から署名し、`--deep` は使わない（→ 3.9.2 参照）
 - ノータリゼーション（公証）は必須。Developer ID で署名 + `xcrun notarytool` で公証
 - macOS 27 以降は Intel Mac 非サポートとなるため、Apple Silicon 専用ビルドで問題なし
@@ -736,3 +737,4 @@ Carbon API (`RegisterEventHotKey` / `UnregisterEventHotKey`) を採用する。
 | 2026-03-23 | 1.0 | 要求定義書ファイナライズ: アプリ名「SnapOCR」確定、MVVM アーキテクチャ採用、MIT License、デフォルトホットキー `⌃⇧O` 確定、クラッシュレポートなし、SemVer バージョニング、プライバシーポリシー方針、プロジェクト情報セクション追加 |
 | 2026-03-27 | 1.1 | OCR エンジンを Apple Vision (`VNRecognizeTextRequest`) から VisionKit (`ImageAnalyzer`) に変更。`transcript` による自動読み順解決により縦書きソートロジックが不要に。テスト構成を実装に合わせて更新 |
 | 2026-11-06 | 1.2 | 配布版の App Sandbox 有効化、最小 OS macOS 26.0、Xcode 27.1 / Swift 6 言語モード、通知本文の既定（文字数のみ）、失敗時のトースト、オンボーディングの完了条件、警告色、ホットキーの割り当て規則、CI とリリース手順を実装に合わせて更新 |
+| 2026-12-16 | 1.3 | Sparkle 2.11.0、再配布時の検証、権限監視、通知と履歴の扱い、静的検査とカバレッジ計測を反映 |
