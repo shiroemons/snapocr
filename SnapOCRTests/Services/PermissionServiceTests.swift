@@ -24,8 +24,8 @@ struct PermissionServiceTests {
         #expect(checks == 3)
     }
 
-    @Test(arguments: [true, false])
-    func settingsOnlyOpenIfAccessIsStillMissing(allowed: Bool) {
+    @Test(arguments: [(true, true), (false, true), (false, false)])
+    func settingsOnlyOpenIfAccessIsStillMissing(allowed: Bool, opens: Bool) {
         var requests = 0
         var pages: [String] = []
         let service = PermissionService(
@@ -35,7 +35,7 @@ struct PermissionServiceTests {
             },
             openURL: { url in
                 pages.append(url.absoluteString)
-                return false
+                return opens
             },
             preflight: { allowed && requests > 0 }
         )
