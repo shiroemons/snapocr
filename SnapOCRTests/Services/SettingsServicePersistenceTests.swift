@@ -12,7 +12,7 @@ private let command = UInt32(cmdKey)
 @Suite("SettingsService Persistence Tests")
 @MainActor
 struct SettingsServicePersistenceTests {
-    private let defaults = TestUserDefaults()
+    private let defaults = TestUserDefaults.make()
 
     private func makeService() -> SettingsService {
         SettingsService(userDefaults: defaults)
@@ -76,7 +76,7 @@ struct SettingsServicePersistenceTests {
     @Test(arguments: [
         (UInt32(kVK_ANSI_K), control | command),
         (UInt32(kVK_ANSI_A), command | shift),
-        (UInt32(kVK_F13), UInt32(0)),
+        (UInt32(kVK_F13), UInt32(0))
     ])
     func validStoredHotkeyIsRestored(keyCode: UInt32, modifiers: UInt32) {
         defaults.set(Int(keyCode), forKey: "hotkeyKeyCode")

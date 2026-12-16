@@ -8,7 +8,7 @@ import Testing
 @Suite("SettingsService Language Tests")
 @MainActor
 struct SettingsServiceLanguageTests {
-    private let testDefaults = TestUserDefaults()
+    private let testDefaults = TestUserDefaults.make()
 
     private func makeService() -> SettingsService {
         SettingsService(userDefaults: testDefaults)

@@ -48,7 +48,7 @@ struct OCRLanguageTests {
     }
 
     @Test func settingsServiceStartsWithDefaultLanguages() {
-        let settings = SettingsService(userDefaults: TestUserDefaults())
+        let settings = SettingsService(userDefaults: TestUserDefaults.make())
         #expect(settings.ocrLanguages == OCRLanguageDefinition.defaultLanguageCodes)
     }
 
