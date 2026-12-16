@@ -57,7 +57,11 @@ struct CaptureService: CaptureServiceProtocol {
         screenSize: CGSize,
         scaleFactor: CGFloat
     ) -> Geometry? {
-        guard scaleFactor > 0 else { return nil }
+        guard scaleFactor.isFinite, scaleFactor > 0,
+              screenSize.width.isFinite, screenSize.width > 0,
+              screenSize.height.isFinite, screenSize.height > 0,
+              rect.origin.x.isFinite, rect.origin.y.isFinite,
+              rect.width.isFinite, rect.height.isFinite else { return nil }
         // sourceRect はディスプレイの範囲内でなければならない
         let visibleRect = rect.intersection(CGRect(origin: .zero, size: screenSize))
         guard !visibleRect.isEmpty else { return nil }
@@ -68,23 +72,24 @@ struct CaptureService: CaptureServiceProtocol {
         let minY = (top * scaleFactor).rounded(.down)
         let maxX = (visibleRect.maxX * scaleFactor).rounded(.up)
         let maxY = ((top + visibleRect.height) * scaleFactor).rounded(.up)
+        guard let pixelWidth = Int(exactly: maxX - minX), pixelWidth > 0,
+              let pixelHeight = Int(exactly: maxY - minY), pixelHeight > 0 else { return nil }
 
         return Geometry(
             sourceRect: CGRect(
                 x: minX / scaleFactor,
                 y: minY / scaleFactor,
-                width: (maxX - minX) / scaleFactor,
-                height: (maxY - minY) / scaleFactor
+                width: CGFloat(pixelWidth) / scaleFactor,
+                height: CGFloat(pixelHeight) / scaleFactor
             ),
-            pixelWidth: Int(maxX - minX),
-            pixelHeight: Int(maxY - minY)
+            pixelWidth: pixelWidth,
+            pixelHeight: pixelHeight
         )
     }
 }
 
 enum CaptureError: LocalizedError {
     case noDisplay
-    case captureFailure
     case invalidRegion
 
     var errorDescription: String? {
@@ -98,12 +103,6 @@ enum CaptureError: LocalizedError {
                 localized: "No display found",
                 bundle: bundle,
                 comment: "Error when target display is unavailable"
-            )
-        case .captureFailure:
-            String(
-                localized: "Screen capture failed",
-                bundle: bundle,
-                comment: "Error when screen capture operation fails"
             )
         case .invalidRegion:
             String(

@@ -1467,17 +1467,6 @@
         }
       }
     },
-    "Screen capture failed" : {
-      "comment" : "Error when screen capture operation fails",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "画面キャプチャに失敗しました"
-          }
-        }
-      }
-    },
     "Screen Recording Permission" : {
       "comment" : "Permission step title",
       "localizations" : {

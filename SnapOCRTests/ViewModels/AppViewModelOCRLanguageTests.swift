@@ -18,4 +18,15 @@ struct AppViewModelOCRLanguageTests {
 
         #expect(env.ocr.lastRecognizeLanguages == ["ja", "en", "zh-Hans"])
     }
+
+    @Test func changingLanguagesDuringRecognitionPreservesOriginalLanguagesInHistory() async throws {
+        let history = try HistoryService(modelContainer: makeInMemoryModelContainer())
+        env.settings.ocrLanguages = ["ja"]
+        env.ocr.onRecognize = { [settings = env.settings] in settings.ocrLanguages = ["en"] }
+
+        await env.makeViewModel(historyService: history).captureAndWait()
+
+        #expect(env.settings.ocrLanguages == ["en"])
+        #expect(history.recentRecords.first?.recognizedLanguages == ["ja"])
+    }
 }

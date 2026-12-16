@@ -170,7 +170,6 @@ struct AppViewModelTests {
     @Test(arguments: [
         (CaptureError.invalidRegion, "無効なキャプチャ領域です"),
         (CaptureError.noDisplay, "ディスプレイが見つかりません"),
-        (CaptureError.captureFailure, "画面キャプチャに失敗しました"),
     ])
     func captureErrorIsReportedAndStopsFlow(error: CaptureError, expectedMessage: String) async {
         env.capture.captureRegionError = error
@@ -207,7 +206,34 @@ struct AppViewModelTests {
         expectNotCopiedOrNotified()
     }
 
-    @Test func teardownDuringCaptureSuppressesNotifications() async throws {
+    @Test func cancellationDuringRecognitionDoesNotSaveOrCopyText() async throws {
+        let history = try makeHistoryService()
+        let viewModel = env.makeViewModel(historyService: history)
+        env.ocr.onRecognize = { [weak viewModel] in viewModel?.teardown() }
+
+        await viewModel.captureAndWait()
+
+        #expect(env.ocr.recognizeTextCallCount == 1)
+        #expect(history.recordCount() == 0)
+        #expect(env.notification.failureMessages.isEmpty)
+        expectNotCopiedOrNotified()
+    }
+
+    @Test func teardownBeforeSelectionDoesNotRequestPermissionOrShowOverlay() async throws {
+        env.permission.isScreenCapturePermitted = false
+        let viewModel = env.makeViewModel()
+        viewModel.startCapture()
+        let task = try #require(viewModel.captureTask)
+        viewModel.teardown()
+        await task.value
+
+        #expect(env.permission.openSystemSettingsCallCount == 0)
+        #expect(env.notification.failureMessages.isEmpty)
+        #expect(env.regionSelector.selectRegionCallCount == 0)
+        #expect(!viewModel.isCapturing)
+    }
+
+    @Test func teardownDuringSelectionStopsBeforeScreenCapture() async throws {
         env.regionSelector.suspendsSelection = true
         let viewModel = env.makeViewModel()
         viewModel.startCapture()
@@ -218,6 +244,8 @@ struct AppViewModelTests {
         env.regionSelector.finishSelection(with: AppViewModelTestEnvironment.sampleSelection)
         await task.value
 
+        #expect(env.capture.captureRegionCallCount == 0)
+        #expect(env.ocr.recognizeTextCallCount == 0)
         expectNotCopiedOrNotified()
         #expect(env.notification.failureMessages.isEmpty)
         #expect(viewModel.isCapturing == false)
