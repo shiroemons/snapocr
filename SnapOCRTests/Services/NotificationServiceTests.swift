@@ -39,6 +39,53 @@ extension WindowLifecycleTests {
 @Suite("NotificationService Tests")
 @MainActor
 struct NotificationServiceTests {
+    @Test func settingsLinkTargetsNotificationPreferences() throws {
+        let url = try #require(NotificationSettingsView.settingsURL)
+        #expect(url.absoluteString == "x-apple.systempreferences:com.apple.Notifications-Settings.extension")
+    }
+
+    @Test func previewPlaysSelectedSoundAndIgnoresMissingSound() throws {
+        let settings = SettingsService(userDefaults: TestUserDefaults.make())
+        let view = NotificationSettingsView(settingsService: settings)
+        let sound = try #require(NSSound(named: "Glass"))
+        try #require(NSSound(named: "Glass") === sound)
+        let original = sound.volume
+        defer {
+            sound.stop()
+            sound.volume = original
+        }
+        sound.volume = 0
+        settings.completionSoundName = "Glass"
+        view.previewSound()
+        #expect(sound.isPlaying)
+        sound.stop()
+        settings.completionSoundName = "SnapOCR-Unknown-Sound"
+        view.previewSound()
+        #expect(!sound.isPlaying)
+    }
+
+    @Test func foregroundNotificationShowsBannerAndListWithoutSystemSound() async throws {
+        let center = TestNotificationCenter()
+        let settings = SettingsService(userDefaults: TestUserDefaults.make())
+        settings.isCompletionSoundEnabled = false
+        NotificationService(center: center).notifySuccess(text: "Preview", settings: settings)
+        await waitUntil("通知リクエストの作成") { !center.requests.isEmpty }
+        let request = try #require(center.requests.first)
+        // OS へ配信せず、NSSecureCoding で実際のリクエストを通知として復元する。
+        let archive = NSKeyedArchiver(requiringSecureCoding: true)
+        archive.encode(request, forKey: "request")
+        archive.encode(Date.now, forKey: "date")
+        let decoder = try NSKeyedUnarchiver(forReadingFrom: archive.encodedData)
+        defer { decoder.finishDecoding() }
+        let notification = try #require(UNNotification(coder: decoder))
+        #expect(notification.request.identifier == request.identifier)
+        let present = try #require(center.delegate?.userNotificationCenter(_:willPresent:withCompletionHandler:))
+        let options = await withCheckedContinuation { continuation in
+            present(.current(), notification) { continuation.resume(returning: $0) }
+        }
+        #expect(options == [.banner, .list])
+    }
+
     private func previewBody(for text: String) -> String {
         NotificationService.notificationBody(for: text, previewEnabled: true, bundle: .main)
     }
