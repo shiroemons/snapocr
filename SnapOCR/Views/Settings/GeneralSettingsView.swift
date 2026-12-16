@@ -121,6 +121,13 @@ struct GeneralSettingsView: View {
                     }
                 }
                 .pickerStyle(.segmented)
+                Toggle(isOn: $settingsService.isLiquidGlassEnabled) {
+                    Text(String(localized: "Use Liquid Glass", bundle: bundle))
+                    Text(String(
+                        localized: "Applies to some settings buttons and history bars. System controls stay the same.",
+                        bundle: bundle
+                    ))
+                }
                 Picker(
                     String(localized: "Language", bundle: bundle, comment: "Language picker label in General settings"),
                     selection: $settingsService.appLanguage
@@ -146,6 +153,7 @@ struct GeneralSettingsView: View {
                         ),
                         action: onShowOnboarding
                     )
+                    .modifier(SettingsActionStyle(settings: settingsService))
                 }
             }
         }

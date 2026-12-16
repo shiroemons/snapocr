@@ -77,9 +77,10 @@ struct ViewLayoutTests {
         #expect(settings.hasCompletedOnboarding)
     }
 
-    @Test(arguments: [AppLanguage.english, .japanese])
-    func settingsFitAndOpeningTabsPreservesPreferences(language: AppLanguage) throws {
+    @Test(arguments: [AppLanguage.english, .japanese], [true, false])
+    func settingsFitAndOpeningTabsPreservesPreferences(language: AppLanguage, glass: Bool) throws {
         settings.appLanguage = language
+        settings.isLiquidGlassEnabled = glass
         settings.ocrLanguages = ["ja", "zh-Hans", "en", "de", "fr", "es"]
         let login = LoginItemService(appService: MockLoginItemRegistering(status: .requiresApproval))
         let history = try HistoryService(modelContainer: makeInMemoryModelContainer())
@@ -106,9 +107,56 @@ struct ViewLayoutTests {
             #expect(history.recordCount() == 1)
         }
         #expect(settings.ocrLanguages == ["ja", "zh-Hans", "en", "de", "fr", "es"])
+        #expect(settings.isLiquidGlassEnabled == glass)
         #expect(login.requiresApproval)
     }
+}
 
+// MARK: - Liquid Glass
+
+extension ViewLayoutTests {
+    @Test(arguments: [
+        (true, false, ControlMaterial.glass),
+        (false, false, .standard),
+        (true, true, .opaque),
+        (false, true, .opaque)
+    ])
+    func controlMaterialRespectsReduceTransparency(glass: Bool, reduce: Bool, expected: ControlMaterial) {
+        let material = ControlMaterial(glassEnabled: glass, reduceTransparency: reduce)
+        #expect(material == expected)
+        expectFits(material.settingsAction(Button("Show All History") {}))
+        expectFits(material.barBackground, width: 500, height: 40)
+    }
+
+    @Test func changingGlassPreservesFilteredHistorySelection() throws {
+        let history = try HistoryService(modelContainer: makeInMemoryModelContainer())
+        history.addRecord(text: "Apple", languages: ["en"])
+        history.addRecord(text: "Orange", languages: ["en"])
+        let view = HistoryListView(settingsService: settings, historyService: history)
+        let selection = view.selection
+        selection.searchText = "App"
+        selection.toggleEditing()
+        let matches = history.fetchAll(searchText: selection.searchText)
+        view.rows(for: matches).toggleAll()
+        let selectedID = try #require(matches.first?.persistentModelID)
+        let host = NSHostingController(rootView: view)
+        host.view.frame.size = CGSize(width: 500, height: 400)
+        host.view.layoutSubtreeIfNeeded()
+
+        for enabled in [false, true] {
+            settings.isLiquidGlassEnabled = enabled
+            host.view.layoutSubtreeIfNeeded()
+            #expect(selection.searchText == "App")
+            #expect(selection.isEditing)
+            #expect(selection.selectedIDs == [selectedID])
+            #expect(history.recordCount() == 2)
+        }
+    }
+}
+
+// MARK: - History and Settings
+
+extension ViewLayoutTests {
     @Test func reducingHistoryLimitOnlyDeletesAfterConfirmation() throws {
         let history = try HistoryService(modelContainer: makeInMemoryModelContainer())
         let preferences = HistoryPreferences(settingsService: settings, historyService: history)
@@ -177,13 +225,21 @@ struct ViewLayoutTests {
         #expect(!expanded)
     }
 
-    @Test func historyFitsAtMinimumSizeWithAndWithoutRecords() throws {
+    @Test(arguments: [AppLanguage.english, .japanese], [true, false])
+    func historyFitsAtMinimumSizeWithAndWithoutRecords(language: AppLanguage, glass: Bool) throws {
+        settings.appLanguage = language
+        settings.isLiquidGlassEnabled = glass
         let history = try HistoryService(modelContainer: makeInMemoryModelContainer())
         let view = HistoryListView(settingsService: settings, historyService: history)
         expectFits(view, width: 500, height: 400)
         history.addRecord(text: String(repeating: "長い行", count: 100), languages: ["ja"])
         expectFits(view, width: 500, height: 400)
         let record = try #require(history.recentRecords.first)
+        history.addRecord(text: "Another record", languages: ["en"])
+        view.selection.toggleEditing()
+        view.rows(for: history.fetchAll()).toggleAll()
+        expectFits(view, width: 500, height: 400)
+        #expect(view.selection.selectedIDs.count == 2)
         for editing in [true, false] {
             let row = HistoryRowView(
                 record: record, settingsService: settings, isCopied: false,

@@ -57,6 +57,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
 final class SettingsService {
     private enum Keys {
         static let appearanceMode = "appearanceMode"
+        static let isLiquidGlassEnabled = "isLiquidGlassEnabled"
         static let hotkeyKeyCode = "hotkeyKeyCode"
         static let hotkeyModifiers = "hotkeyModifiers"
         static let ocrLanguages = "ocrLanguages"
@@ -81,6 +82,10 @@ final class SettingsService {
 
     var appearanceMode: AppearanceMode = .system {
         didSet { defaults.set(appearanceMode.rawValue, forKey: Keys.appearanceMode) }
+    }
+
+    var isLiquidGlassEnabled = true {
+        didSet { defaults.set(isLiquidGlassEnabled, forKey: Keys.isLiquidGlassEnabled) }
     }
 
     var appLanguage: AppLanguage = .system {
@@ -224,6 +229,7 @@ final class SettingsService {
     }
 
     private func restoreAppearanceSettings() {
+        restore(\.isLiquidGlassEnabled, forKey: Keys.isLiquidGlassEnabled)
         if let rawValue = defaults.string(forKey: Keys.appearanceMode),
            let mode = AppearanceMode(rawValue: rawValue) {
             appearanceMode = mode

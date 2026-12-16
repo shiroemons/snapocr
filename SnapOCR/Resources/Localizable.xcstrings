@@ -1,6 +1,26 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Use Liquid Glass" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liquid Glass を使う"
+          }
+        }
+      }
+    },
+    "Applies to some settings buttons and history bars. System controls stay the same." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定と履歴の一部のボタンやバーに適用します。macOS 標準の外観は変わりません。"
+          }
+        }
+      }
+    },
     "History key" : {
       "localizations" : {
         "ja" : {

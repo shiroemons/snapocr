@@ -56,6 +56,8 @@ Download the latest `.dmg` from [Releases](https://github.com/shiroemons/snapocr
 
 Press Escape to cancel selection. In Settings you can change the shortcut, recognition languages, notifications and history limit.
 
+**Settings → General → Use Liquid Glass** changes the appearance of the **Show Onboarding Again** and **Show All History** buttons and the search and selection bars in OCR History. It’s on by default. Changes take effect immediately and persist across launches. Turning it off leaves macOS system controls unchanged. With **Reduce Transparency** enabled in macOS, SnapOCR uses standard buttons and opaque bars while keeping your preference.
+
 ## History and privacy
 
 By default, SnapOCR saves the last 100 results and encrypts the text with a key stored in the macOS Keychain. Timestamps and language codes remain readable. To stop saving new results, turn off **Settings → History → Save OCR History** and choose whether to keep or delete existing entries.

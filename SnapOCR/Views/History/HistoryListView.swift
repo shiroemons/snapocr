@@ -129,7 +129,7 @@ extension HistoryListView {
 
             editModeButton(records: records)
         }
-        .background(.bar)
+        .modifier(HistoryBarStyle(settings: settingsService))
     }
 
     private func editModeButton(records: [CaptureRecord]) -> some View {
@@ -279,7 +279,7 @@ struct HistoryRows: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(.bar)
+        .modifier(HistoryBarStyle(settings: settingsService))
     }
 
     private func selectAllButton(isAllSelected: Bool) -> some View {

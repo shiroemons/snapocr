@@ -271,6 +271,7 @@ struct HistorySettingsView: View {
                         )
                     )
                 }
+                .modifier(SettingsActionStyle(settings: preferences.settingsService))
                 .accessibilityHint(String(
                     localized: "Show all OCR history in a separate window",
                     bundle: bundle,

@@ -1,0 +1,87 @@
+# 設定と履歴管理の Liquid Glass
+
+2026-12-16 時点の設計方針と検証項目。実施範囲は[動作確認マトリクス](verification.md)を参照。
+
+## 利用者から見た変更
+
+「設定 → 一般」の「外観」の直下に「Liquid Glass を使う」を配置する。
+ライト・ダーク・システム追従とは独立して切り替え、開いている画面に即時反映する。
+初期値は[要求定義書](requirements.md)のデザイン方針に合わせてオンとする。
+既存ユーザーも初回の更新時はオンになり、以降は選択を保持する。
+
+「管理」は「設定 → 履歴 → 管理」と、そこから開く「OCR 履歴」を指す。
+履歴をメニューバーから開いた場合も同じ設定が効く。
+
+| 対象 | オン | オフ |
+| --- | --- | --- |
+| 一般 | 「オンボーディングを再表示」にガラスのボタンスタイルを適用 | 現行の標準ボタン |
+| 履歴 → 管理 | 「すべての履歴を表示」に同じスタイルを適用 | 現行の標準ボタン |
+| OCR 履歴の上部 | 検索欄と「選択／完了」を一つの角丸の操作バーにまとめる | 現行のバー背景 |
+| OCR 履歴の下部 | 編集中の一括操作バー全体に同じ素材を適用 | 現行のバー背景 |
+
+オフにすると SnapOCR が追加した効果だけが消える。標準のタブやスイッチには
+macOS の外観が残る。トグルの補足にも「設定と履歴の一部のボタンやバーに適用します。
+macOS 標準の外観は変わりません」と表示する。
+
+設定の各行と OCR 本文は読みやすさを優先し、背景を維持する。
+削除ボタンは強調せず、破壊的操作を示す表示と確認手順を保つ。
+メニューバーパネル、初期設定ウィザード、範囲選択、トーストは今回の対象外とする。
+
+## 技術的な根拠
+
+- SnapOCR の最低対応は macOS 26.0。手元の macOS 26.5 SDK でも
+  [GlassButtonStyle][button] と [Glass.identity][identity] の対応開始は 26.0。
+  最低 OS の引き上げや外部依存の追加は不要。
+- [Apple のデザイン指針][materials]に従い、操作と移動に使う部分に絞る。
+  文字中心の画面では標準の `regular` を使い、ガラスを重ねない。
+  [標準部品は OS のデザインに追従する][adoption]ため、既存の `TabView` と
+  グループ形式の `Form` をそのまま使う。
+- [UIDesignRequiresCompatibility][compat] は移行用の設定で、
+  [Xcode 27 SDK でビルドすると無視される][engineer]。
+  アプリ内の切り替えには使用しない。
+
+## 実装と確認事項
+
+1. **設定を保存する。** `SettingsService` に `isLiquidGlassEnabled` を追加する。
+   既存の外観設定と同じく `didSet` で保存し、`restoreAppearanceSettings()` で
+   復元する。未設定と明示的なオフを区別する。`SettingsServiceTests` と
+   `SettingsServicePersistenceTests` で初期値、両値の復元、外観との独立性を確認する。
+2. **一般設定で切り替える。** `GeneralSettingsView` の既存の `@Bindable` を使う。
+   `Localizable.xcstrings` にラベルと補足を日英で用意する。
+   `ControlMaterial` は[透明度を下げる設定][reduce]が有効な間、ボタンは標準、バーは不透明な
+   システム背景にする。保存値は変えず、解除時に元の選択へ戻す。
+   アプリ設定と OS 設定の全 4 通りをテストする。
+3. **設定のボタンに適用する。** `GeneralSettingsView` と `HistorySettingsView` で
+   対象のボタンだけに `.buttonStyle(.glass)` を適用する。
+   変更直後に一般タブ内で差を確認できるようにする。
+   履歴サービスが利用できず履歴タブがない場合も設定できることを確認する。
+4. **履歴のバーに適用する。** `HistoryListView.searchField` と同ファイルの
+   `HistoryRows.editingToolbar` で `HistoryBarStyle` を共有する。
+   オンでは既存の `.bar` を外し、余白を含むバーに
+   [`glassEffect`][custom] を適用する。オフでは `.identity` と `.bar` を使う。
+   各バーが共有の `SettingsService` を参照し、ウィンドウや一覧の作り直しを避ける。
+   検索語、編集状態、選択件数、スクロール位置が維持されることを確認する。
+5. **最終検証と文書更新。** 各段階でコンパイル後に対象テストを実行する。
+   最終版で SwiftLint、型解析、Release ビルド、全体テストと
+   `scripts/check-coverage.sh` による本体の行カバレッジ 100% を確認する。
+   実装に合わせて要求定義書と README を更新し、検証結果を記録する。
+
+## 画面の受け入れ条件
+
+- `ViewLayoutTests` で日英・オン／オフの両方を確認する。設定は 800 × 600、
+  履歴は最小 500 × 400 で、空・長文・複数選択時に操作が欠けないこと。
+- macOS 26 と 27 で、ライト／ダーク、透明度の低減、コントラストの強調、
+  動きを減らす設定を確認する。検索欄のフォーカス枠や無効状態を判別でき、
+  VoiceOver とキーボードで同じ操作ができること。
+- 履歴ロックがオフの状態で両画面を開き、切り替えと再起動後の反映を確認する。
+  ロックがオンの場合は、設定に移ると従来どおり履歴が閉じること。
+  再認証して開くと選んだ外観が反映され、履歴の内容に変更がないこと。
+
+[materials]: https://developer.apple.com/design/human-interface-guidelines/materials
+[adoption]: https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass
+[button]: https://developer.apple.com/documentation/swiftui/glassbuttonstyle
+[identity]: https://developer.apple.com/documentation/swiftui/glass/identity
+[custom]: https://developer.apple.com/documentation/swiftui/applying-liquid-glass-to-custom-views
+[reduce]: https://developer.apple.com/documentation/swiftui/environmentvalues/accessibilityreducetransparency
+[compat]: https://developer.apple.com/documentation/bundleresources/information-property-list/uidesignrequirescompatibility
+[engineer]: https://developer.apple.com/forums/thread/838637
