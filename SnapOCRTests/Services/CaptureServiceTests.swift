@@ -16,18 +16,6 @@ struct CaptureServiceTests {
 
     private let screen = CGSize(width: 1920, height: 1080)
 
-    @Test func disconnectedDisplayStopsBeforeCapture() async {
-        let service = CaptureService(source: OwnContent.self) { _, _ in
-            Issue.record("切断されたディスプレイの撮影を開始した")
-            throw CancellationError()
-        }
-        await #expect(throws: CaptureError.noDisplay) {
-            try await service.captureRegion(
-                CGRect(x: 0, y: 0, width: 10, height: 10), displayID: 0, screenSize: screen, scaleFactor: 1
-            )
-        }
-    }
-
     @Test func cancelledCaptureStopsBeforeRequestingPermission() async {
         let task = Task { @MainActor in
             try await CaptureService().captureRegion(
@@ -39,8 +27,21 @@ struct CaptureServiceTests {
     }
 }
 
-// 画面全体を覆う選択ウィンドウやアプリの起動処理と同時に撮影しない。
+// 実際に ScreenCaptureKit を使う処理と、ウィンドウ操作・画像認識を同時に走らせない。
 extension WindowLifecycleTests {
+    @Test func disconnectedDisplayStopsBeforeCapture() async {
+        let service = CaptureService(source: OwnContent.self) { _, _ in
+            Issue.record("切断されたディスプレイの撮影を開始した")
+            throw CancellationError()
+        }
+        await #expect(throws: CaptureError.noDisplay) {
+            try await service.captureRegion(
+                CGRect(x: 0, y: 0, width: 10, height: 10), displayID: 0,
+                screenSize: CGSize(width: 100, height: 100), scaleFactor: 1
+            )
+        }
+    }
+
     @Test func displayCaptureExcludesFloatingOverlayAndUsesSelectedPixels() async throws {
         let screen = try #require(NSScreen.main)
         let displayID = try #require(screen.cgDirectDisplayID)
@@ -83,12 +84,14 @@ extension WindowLifecycleTests {
         window.center()
         window.orderFrontRegardless()
         window.display()
-        #expect(window.isVisible)
+        // isVisible は描画が WindowServer に反映される前にも true になる。
+        await waitUntil("撮影用ウィンドウの表示") { window.occlusionState.contains(.visible) }
 
         // テスト用ウィンドウだけを指定し、デスクトップや他のアプリはキャプチャしない。
         let content = try await SCShareableContent.currentProcess
         let source = try #require(content.windows.first { candidate in
             candidate.windowID == CGWindowID(window.windowNumber)
+                && candidate.isOnScreen
                 && candidate.owningApplication?.processID == ProcessInfo.processInfo.processIdentifier
         })
         let geometry = try #require(CaptureService.geometry(
