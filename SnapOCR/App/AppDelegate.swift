@@ -13,10 +13,13 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let logger = Logger(category: "AppDelegate")
     /// テストホストとして起動されたときは、権限の要求やホットキー登録など実環境に触れる処理を行わない。
-    private static let isRunningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    private let isTestHost: Bool
 
-    private var statusItem: NSStatusItem?
+    private(set) var statusItem: NSStatusItem?
     let permissionService: PermissionService
+    private let hotkeyService: any HotkeyServiceProtocol
+    private let toast: ToastWindow
+    private let loadHistory: () throws -> HistoryService
     private let defaults: UserDefaults
     private(set) lazy var settingsService = SettingsService(userDefaults: defaults)
     let loginItemService = LoginItemService()
@@ -25,19 +28,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var isHistoryPersistent = true
 
     override convenience init() {
-        self.init(defaults: .standard, permissionService: PermissionService())
+        self.init(
+            defaults: .standard,
+            permissionService: PermissionService(),
+            hotkeyService: HotkeyService(),
+            isTestHost: ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+        ) {
+            try HistoryService(modelContainer: ModelContainer(for: CaptureRecord.self))
+        }
     }
 
-    init(defaults: UserDefaults, permissionService: PermissionService) {
+    init(
+        defaults: UserDefaults,
+        permissionService: PermissionService,
+        hotkeyService: any HotkeyServiceProtocol,
+        toast: ToastWindow = .shared,
+        isTestHost: Bool = false,
+        loadHistory: @escaping () throws -> HistoryService
+    ) {
         self.defaults = defaults
         self.permissionService = permissionService
+        self.hotkeyService = hotkeyService
+        self.toast = toast
+        self.isTestHost = isTestHost
+        self.loadHistory = loadHistory
         super.init()
     }
 
     private func makeHistoryService() -> HistoryService {
-        if !Self.isRunningTests {
+        if !isTestHost {
             do {
-                return try HistoryService(modelContainer: ModelContainer(for: CaptureRecord.self))
+                return try loadHistory()
             } catch {
                 Self.logger.error("History unavailable: \(error.localizedDescription, privacy: .private)")
                 isHistoryPersistent = false
@@ -58,15 +79,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     private lazy var viewModel = AppViewModel(
         permissionService: permissionService,
+        hotkeyService: hotkeyService,
         settingsService: settingsService,
         historyService: historyService
     )
     private var observationTasks: [Task<Void, Never>] = []
-    private var onboardingWindow: OnboardingWindow?
-    private var historyWindow: HistoryWindow?
+    private(set) var onboardingWindow: OnboardingWindow?
+    private(set) var historyWindow: HistoryWindow?
 
     func applicationDidFinishLaunching(_: Notification) {
-        guard !Self.isRunningTests else { return }
+        guard !isTestHost else { return }
 
         setupMenuBar()
         viewModel.setup()
@@ -83,21 +105,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// システム設定で権限を変更して戻ってきたときに、表示を実際の状態へ合わせる。
     func applicationDidBecomeActive(_: Notification) {
-        guard !Self.isRunningTests else { return }
+        guard !isTestHost else { return }
         permissionService.checkPermission()
         loginItemService.refresh()
     }
 
     func applicationWillTerminate(_: Notification) {
-        guard !Self.isRunningTests else { return }
+        guard !isTestHost else { return }
         observationTasks.forEach { $0.cancel() }
         permissionService.stopMonitoring()
         viewModel.teardown()
+        if let statusItem {
+            NSStatusBar.system.removeStatusItem(statusItem)
+            self.statusItem = nil
+        }
     }
 
     private func reportHistoryStoreFailureIfNeeded() {
         guard !isHistoryPersistent else { return }
-        ToastWindow.shared.showError(message: String(
+        toast.showError(message: String(
             localized: "History could not be loaded. New captures will be lost when you quit.",
             bundle: settingsService.localizationBundle,
             comment: "Error message when the history store cannot be opened"

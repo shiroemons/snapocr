@@ -1,8 +1,9 @@
 import AppKit
 @testable import SnapOCR
+import SwiftUI
 import Testing
 
-@Suite("Window lifecycle")
+@Suite("Window lifecycle", .serialized)
 @MainActor
 struct WindowLifecycleTests {
     private let settings = SettingsService(userDefaults: TestUserDefaults.make())
@@ -37,7 +38,12 @@ struct WindowLifecycleTests {
     }
 
     @Test func openingMenuRefreshesPermissionsAndAccessibleIcon() throws {
-        let delegate = AppDelegate(defaults: TestUserDefaults.make(), permissionService: PermissionService { true })
+        let delegate = AppDelegate(
+            defaults: TestUserDefaults.make(), permissionService: PermissionService { true },
+            hotkeyService: MockHotkeyService()
+        ) {
+            try HistoryService(modelContainer: makeInMemoryModelContainer())
+        }
         delegate.settingsService.appLanguage = .japanese
         let warning = try #require(delegate.makeStatusItemIcon())
         #expect(warning.accessibilityDescription == "SnapOCR: 画面収録の権限が必要です")
@@ -52,5 +58,73 @@ struct WindowLifecycleTests {
         #expect(delegate.makeStatusItemIcon()?.accessibilityDescription == "SnapOCR")
         #expect(menu.items.first?.view === panel)
         #expect(panel.frame.height > 0)
+    }
+
+    @Test func launchReflectsPermissionAndAppearanceUntilTermination() async throws {
+        var allowed = true
+        let hotkey = MockHotkeyService()
+        let delegate = AppDelegate(
+            defaults: TestUserDefaults.make(), permissionService: PermissionService { allowed }, hotkeyService: hotkey
+        ) {
+            try HistoryService(modelContainer: makeInMemoryModelContainer())
+        }
+        delegate.settingsService.hasCompletedOnboarding = true
+        delegate.settingsService.appLanguage = .english
+        delegate.settingsService.appearanceMode = .dark
+        let originalAppearance = NSApp.appearance
+        defer { NSApp.appearance = originalAppearance }
+        delegate.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
+        defer { delegate.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification)) }
+        #expect(hotkey.isRegistered)
+        #expect(delegate.onboardingWindow == nil)
+        #expect(NSApp.appearance?.name == .darkAqua)
+        let item = try #require(delegate.statusItem)
+        let panel = try #require(item.menu?.items.first?.view as? NSHostingView<MenuBarPanelView>)
+        panel.rootView.onDismissMenu()
+        panel.rootView.onShowHistory()
+        let list = try #require(delegate.historyWindow)
+        defer { list.window.close() }
+        panel.rootView.onShowHistory()
+        #expect(delegate.historyWindow === list)
+        #expect(list.window.isVisible)
+        allowed = false
+        delegate.applicationDidBecomeActive(Notification(name: NSApplication.didBecomeActiveNotification))
+        delegate.settingsService.appearanceMode = .light
+        await waitUntil("権限と外観の再反映") {
+            NSApp.appearance?.name == .aqua &&
+                item.button?.image?.accessibilityDescription == "SnapOCR: screen recording permission required"
+        }
+        delegate.settingsService.appearanceMode = .system
+        await waitUntil("システムの外観に戻す") { NSApp.appearance == nil }
+    }
+
+    @Test func missingPermissionReopensSetupAndHistoryFailureKeepsSessionUsable() throws {
+        var announcements: [String] = []
+        let hotkey = MockHotkeyService()
+        let delegate = AppDelegate(
+            defaults: TestUserDefaults.make(), permissionService: permission, hotkeyService: hotkey,
+            toast: ToastWindow { _, title in announcements.append(title) }
+        ) {
+            throw HistoryKey.Failure.invalidKey
+        }
+        delegate.settingsService.hasCompletedOnboarding = true
+        delegate.settingsService.appLanguage = .english
+        let originalAppearance = NSApp.appearance
+        defer { NSApp.appearance = originalAppearance }
+        delegate.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
+        defer {
+            delegate.onboardingWindow?.window.close()
+            delegate.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification))
+            #expect(delegate.statusItem == nil)
+            #expect(!hotkey.isRegistered)
+        }
+        #expect(announcements == ["History could not be loaded. New captures will be lost when you quit."])
+        delegate.historyService.addRecord(text: "Session", languages: ["en"])
+        #expect(delegate.historyService.fetchAll().map(\.text) == ["Session"])
+        let welcome = try #require(delegate.onboardingWindow)
+        delegate.showOnboarding()
+        #expect(delegate.onboardingWindow === welcome)
+        welcome.window.close()
+        #expect(delegate.onboardingWindow == nil)
     }
 }
