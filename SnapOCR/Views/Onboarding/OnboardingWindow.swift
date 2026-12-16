@@ -70,7 +70,7 @@ final class OnboardingWindow: NSObject, NSWindowDelegate {
 
     // MARK: - NSWindowDelegate
 
-    func windowWillClose(_ notification: Notification) {
+    func windowWillClose(_: Notification) {
         titleTrackingTask?.cancel()
         // ウィンドウを閉じても onDisappear が来るとは限らないので、ポーリングはここでも止める
         permissionService?.stopMonitoring()

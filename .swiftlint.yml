@@ -14,10 +14,40 @@ excluded:
   - Carthage
 
 # Rules
+strict: true
+
 disabled_rules:
   - trailing_comma
 
 opt_in_rules:
+  - array_init
+  - contains_over_filter_is_empty
+  - contains_over_range_nil_comparison
+  - direct_return
+  - discarded_notification_center_observer
+  - identical_operands
+  - incompatible_concurrency_annotation
+  - joined_default_parameter
+  - prefer_key_path
+  - private_swiftui_state
+  - reduce_into
+  - redundant_final
+  - return_value_from_void_function
+  - shorthand_optional_binding
+  - sorted_first_last
+  - static_operator
+  - strict_fileprivate
+  - unhandled_throwing_task
+  - unneeded_escaping
+  - unneeded_throws_rethrows
+  - unowned_variable_capture
+  - unused_parameter
+  - weak_delegate
+  - fallthrough
+  - prefer_zero_over_explicit_init
+  - prefer_condition_list
+  - optional_enum_case_matching
+  - untyped_error_in_catch
   - sorted_imports
   - vertical_whitespace_closing_braces
   - vertical_whitespace_opening_braces
@@ -49,6 +79,7 @@ opt_in_rules:
   - yoda_condition
 
 analyzer_rules:
+  - typesafe_array_init
   - unused_import
 
 # Rule configurations
