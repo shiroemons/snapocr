@@ -41,9 +41,7 @@ struct PermissionWarningBanner: View {
 
             Spacer()
 
-            Button {
-                onOpenSettings()
-            } label: {
+            Button(action: onOpenSettings) {
                 Text(String(
                     localized: "Open Settings",
                     bundle: bundle,
