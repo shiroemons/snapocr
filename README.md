@@ -124,6 +124,7 @@ xcodebuild build-for-testing -scheme SnapOCR -destination 'platform=macOS' \
 ## Documentation
 
 - [Requirements (要求定義書)](docs/requirements.md)
+- [Verification matrix (動作確認マトリクス)](docs/verification.md)
 - [Privacy Policy](PRIVACY.md)
 
 ## Contributing
