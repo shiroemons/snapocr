@@ -225,7 +225,7 @@ struct HistoryRows: View {
                     row.contextMenu {
                         Button(
                             String(localized: "Copy", bundle: bundle, comment: "Context menu copy"),
-                            action: copyFeedback.copyAction(for: record, bundle: bundle)
+                            action: copyFeedback.copyAction(for: record, settings: settingsService)
                         )
                         Divider()
                         Button(
@@ -321,7 +321,7 @@ extension HistoryRows {
                 if selection.isEditing {
                     selection.toggle([id])
                 } else {
-                    copyFeedback.copy(record, bundle: bundle)
+                    copyFeedback.copy(record, settings: settingsService)
                 }
             },
             onDelete: {

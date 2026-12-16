@@ -22,15 +22,15 @@ final class CopyFeedback {
         self.clipboardService = clipboardService
     }
 
-    func copyAction(for record: CaptureRecord, bundle: Bundle) -> () -> Void {
-        { self.copy(record, bundle: bundle) }
+    func copyAction(for record: CaptureRecord, settings: SettingsService) -> () -> Void {
+        { self.copy(record, settings: settings) }
     }
 
-    func copy(_ record: CaptureRecord, bundle: Bundle) {
-        guard clipboardService.copy(record.text) else { return }
+    func copy(_ record: CaptureRecord, settings: SettingsService) {
+        guard clipboardService.copy(record.text, clearAfter: settings.clipboardLifetime) else { return }
         let announcement = String(
             localized: "Copied to Clipboard",
-            bundle: bundle,
+            bundle: settings.localizationBundle,
             comment: "Toast notification title when OCR text is copied to clipboard"
         )
         AccessibilityNotification.Announcement(announcement).post()

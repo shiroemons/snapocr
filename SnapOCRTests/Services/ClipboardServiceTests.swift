@@ -5,6 +5,26 @@ import Testing
 @Suite("ClipboardService Tests")
 @MainActor
 struct ClipboardServiceTests {
+    @Test func expirationClearsOnlyTheOriginalCopy() async throws {
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let service = ClipboardService(pasteboard: pasteboard)
+        #expect(service.copy("A", clearAfter: .milliseconds(10)))
+        await waitUntil("期限付きコピーの消去") { pasteboard.string(forType: .string) == nil }
+        #expect(service.copy("B", clearAfter: .milliseconds(10)))
+        #expect(service.copy("B"))
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(pasteboard.string(forType: .string) == "B")
+    }
+
+    @Test func automaticClearingIsOptInAndPersists() {
+        let defaults = TestUserDefaults.make()
+        let settings = SettingsService(userDefaults: defaults)
+        #expect(settings.clipboardLifetime == nil)
+        settings.clearsClipboard = true
+        #expect(SettingsService(userDefaults: defaults).clipboardLifetime == .seconds(60))
+    }
+
     @Test func failedWriteIsReportedAndCanBeRetried() {
         let pasteboard = BusyPasteboard()
         let service = ClipboardService(pasteboard: pasteboard)
@@ -47,7 +67,7 @@ struct ClipboardServiceTests {
 }
 
 private final class BusyPasteboard: PasteboardWriting {
-    private var changeCount = 0
+    private(set) var changeCount = 0
     private(set) var text: String?
 
     func clearContents() -> Int {
