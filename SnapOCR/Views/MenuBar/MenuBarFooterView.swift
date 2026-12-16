@@ -96,7 +96,7 @@ struct MenuBarFooterView: View {
                 .foregroundStyle(hoveredButton == id ? .primary : .secondary)
         }
         .buttonStyle(.plain)
-        .onHover { hoveredButton = $0 ? id : nil }
+        .onHover(perform: $hoveredButton.hoverAction(for: id))
         .help(label)
         .accessibilityLabel(label)
     }

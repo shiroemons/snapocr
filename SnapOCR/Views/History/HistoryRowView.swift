@@ -87,7 +87,7 @@ struct HistoryRowView: View {
                         .foregroundStyle(isHoveringDelete ? .red : .secondary)
                 }
                 .buttonStyle(.plain)
-                .onHover { isHoveringDelete = $0 }
+                .onHover(perform: $isHoveringDelete.setHover)
                 // 行の要素に統合されると、行を押す操作が削除になり、ヒントも行に漏れる。削除は行の操作として提供する
                 .accessibilityHidden(true)
             }

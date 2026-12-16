@@ -121,9 +121,7 @@ struct RecentCapturesView: View {
                         comment: "Accessibility hint for recent capture item button"
                     )
                 )
-                .onHover { hovering in
-                    hoveredRecordID = hovering ? record.persistentModelID : nil
-                }
+                .onHover(perform: $hoveredRecordID.hoverAction(for: record.persistentModelID))
                 .background(
                     hoveredRecordID == record.persistentModelID
                         ? Self.hoverBackgroundColor
@@ -149,6 +147,6 @@ struct RecentCapturesView: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(.blue)
-        .onHover { isHoveringShowAll = $0 }
+        .onHover(perform: $isHoveringShowAll.setHover)
     }
 }
