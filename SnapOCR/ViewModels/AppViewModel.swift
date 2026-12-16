@@ -218,7 +218,7 @@ final class AppViewModel {
     }
 
     private func handleRecognizedText(_ text: String, languages: [String]) {
-        if clipboardService.copy(text) {
+        if clipboardService.copy(text, clearAfter: settingsService.clipboardLifetime) {
             Self.logger.info("Text copied to clipboard successfully")
             notificationService.notifySuccess(text: text, settings: settingsService)
         } else {

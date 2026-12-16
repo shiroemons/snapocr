@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Clear copied text after 60 seconds" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コピーしたテキストを60秒後に消去"
+          }
+        }
+      }
+    },
     "A global hotkey lets you start a capture from anywhere, even when SnapOCR is in the background. The default shortcut is ⌃⇧O." : {
       "comment" : "Hotkey step description explaining the hotkey feature and default shortcut",
       "localizations" : {

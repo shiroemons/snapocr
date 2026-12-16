@@ -65,6 +65,7 @@ final class SettingsService {
         static let isCompletionSoundEnabled = "isCompletionSoundEnabled"
         static let completionSoundName = "completionSoundName"
         static let isToastEnabled = "isToastEnabled"
+        static let clearsClipboard = "clearsClipboard"
         static let isHistoryEnabled = "isHistoryEnabled"
         static let maxHistoryCount = "maxHistoryCount"
         static let appLanguage = "appLanguage"
@@ -162,6 +163,12 @@ final class SettingsService {
         didSet { defaults.set(isToastEnabled, forKey: Keys.isToastEnabled) }
     }
 
+    var clearsClipboard = false {
+        didSet { defaults.set(clearsClipboard, forKey: Keys.clearsClipboard) }
+    }
+
+    var clipboardLifetime: Duration? { clearsClipboard ? .seconds(60) : nil }
+
     // MARK: - History Settings
 
     var isHistoryEnabled: Bool = true {
@@ -226,6 +233,7 @@ final class SettingsService {
         restore(\.isCompletionSoundEnabled, forKey: Keys.isCompletionSoundEnabled)
         restore(\.completionSoundName, forKey: Keys.completionSoundName)
         restore(\.isToastEnabled, forKey: Keys.isToastEnabled)
+        restore(\.clearsClipboard, forKey: Keys.clearsClipboard)
         restore(\.isHistoryEnabled, forKey: Keys.isHistoryEnabled)
         restore(\.maxHistoryCount, forKey: Keys.maxHistoryCount)
     }

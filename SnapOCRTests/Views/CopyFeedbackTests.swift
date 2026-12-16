@@ -6,14 +6,18 @@ import Testing
 @Suite("CopyFeedback Tests")
 @MainActor
 struct CopyFeedbackTests {
+    private let settings = SettingsService(userDefaults: TestUserDefaults.make())
+
     @Test func successfulCopyShowsTemporaryFeedback() async {
         let clipboard = MockClipboardService()
         let feedback = CopyFeedback(clipboardService: clipboard)
         let record = CaptureRecord(text: "Recognized text")
 
-        let copy = feedback.copyAction(for: record, bundle: .main)
+        let copy = feedback.copyAction(for: record, settings: settings)
+        settings.clearsClipboard = true
         #expect(clipboard.copyCallCount == 0)
         copy()
+        #expect(clipboard.lastLifetime == .seconds(60))
 
         #expect(clipboard.lastCopiedText == record.text)
         #expect(feedback.copiedRecordID == record.persistentModelID)
@@ -26,7 +30,7 @@ struct CopyFeedbackTests {
         let feedback = CopyFeedback(clipboardService: clipboard)
         let record = CaptureRecord(text: "Recognized text")
 
-        feedback.copy(record, bundle: .main)
+        feedback.copy(record, settings: settings)
 
         #expect(clipboard.lastCopiedText == record.text)
         #expect(feedback.copiedRecordID == nil)
@@ -35,7 +39,7 @@ struct CopyFeedbackTests {
     @Test func resetClearsFeedbackImmediately() {
         let feedback = CopyFeedback(clipboardService: MockClipboardService())
         let record = CaptureRecord(text: "Recognized text")
-        feedback.copy(record, bundle: .main)
+        feedback.copy(record, settings: settings)
         #expect(feedback.copiedRecordID == record.persistentModelID)
 
         feedback.reset()

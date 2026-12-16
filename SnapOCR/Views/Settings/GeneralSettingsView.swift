@@ -83,6 +83,10 @@ struct GeneralSettingsView: View {
                     ),
                     isOn: $loginItemService.isEnabled
                 )
+                Toggle(
+                    String(localized: "Clear copied text after 60 seconds", bundle: bundle),
+                    isOn: $settingsService.clearsClipboard
+                )
                 if loginItemService.requiresApproval {
                     HStack {
                         Image(systemName: "exclamationmark.triangle.fill")

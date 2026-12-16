@@ -72,7 +72,10 @@ final class MockClipboardService: ClipboardServiceProtocol {
     private(set) var copyCallCount = 0
     private(set) var lastCopiedText: String?
 
-    func copy(_ text: String) -> Bool {
+    private(set) var lastLifetime: Duration?
+
+    func copy(_ text: String, clearAfter lifetime: Duration?) -> Bool {
+        lastLifetime = lifetime
         copyCallCount += 1
         // 本番の ClipboardService と同じく、空文字はコピーしない
         guard !text.isEmpty else { return false }
