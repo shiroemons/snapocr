@@ -99,13 +99,66 @@ struct ViewLayoutTests {
             settings.isHistoryEnabled = enabled
             settings.isCompletionSoundEnabled = enabled
             expectFits(NotificationSettingsView(settingsService: settings))
-            expectFits(HistorySettingsView(settingsService: settings, historyService: history, onShowHistory: {}))
+            let preferences = HistoryPreferences(settingsService: settings, historyService: history)
+            expectFits(HistorySettingsView(preferences: preferences, onShowHistory: {}))
             #expect(settings.isHistoryEnabled == enabled)
             #expect(settings.isCompletionSoundEnabled == enabled)
             #expect(history.recordCount() == 1)
         }
         #expect(settings.ocrLanguages == ["ja", "zh-Hans", "en", "de", "fr", "es"])
         #expect(login.requiresApproval)
+    }
+
+    @Test func reducingHistoryLimitOnlyDeletesAfterConfirmation() throws {
+        let history = try HistoryService(modelContainer: makeInMemoryModelContainer())
+        let preferences = HistoryPreferences(settingsService: settings, historyService: history)
+        for index in 0...50 {
+            history.addRecord(text: String(index), languages: [], timestamp: Date(timeIntervalSince1970: Double(index)))
+        }
+        preferences.maxCount = 200
+        #expect(!preferences.confirmingLimit)
+        #expect(settings.maxHistoryCount == 200)
+        preferences.maxCount = 50
+        #expect(preferences.confirmingLimit)
+        #expect(preferences.maxCount == 50)
+        #expect(settings.maxHistoryCount == 200)
+        expectFits(HistorySettingsView(preferences: preferences, onShowHistory: {}))
+        preferences.confirmingLimit = false
+        #expect(preferences.maxCount == 200)
+        #expect(history.recordCount() == 51)
+        preferences.maxCount = 50
+        preferences.applyMaxHistoryCount(try #require(preferences.pendingMaxCount))
+        #expect(!preferences.confirmingLimit)
+        #expect(settings.maxHistoryCount == 50)
+        #expect(history.recordCount() == 50)
+        #expect(history.fetchAll().last?.text == "1")
+    }
+
+    @Test func turningOffHistoryOffersKeepDeleteAndCancellation() throws {
+        let history = try HistoryService(modelContainer: makeInMemoryModelContainer())
+        let preferences = HistoryPreferences(settingsService: settings, historyService: history)
+        preferences.historyEnabled = false
+        #expect(!settings.isHistoryEnabled)
+        #expect(!preferences.showingDisableConfirmation)
+        preferences.historyEnabled = true
+        history.addRecord(text: "保存済み", languages: ["ja"])
+        preferences.historyEnabled = false
+        #expect(preferences.showingDisableConfirmation)
+        preferences.showingDisableConfirmation = false
+        #expect(settings.isHistoryEnabled)
+        preferences.historyEnabled = false
+        preferences.disableSaving()
+        #expect(!settings.isHistoryEnabled)
+        #expect(history.recordCount() == 1)
+        preferences.historyEnabled = true
+        preferences.requestDeleteAll()
+        #expect(preferences.showingDeleteConfirmation)
+        preferences.showingDeleteConfirmation = false
+        #expect(history.recordCount() == 1)
+        preferences.historyEnabled = false
+        preferences.disableAndDelete()
+        #expect(!settings.isHistoryEnabled)
+        #expect(history.recordCount() == 0)
     }
 
     @Test func historyFitsAtMinimumSizeWithAndWithoutRecords() throws {

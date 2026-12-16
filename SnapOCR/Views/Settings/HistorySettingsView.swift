@@ -5,20 +5,82 @@
 
 import SwiftUI
 
-/// 履歴設定タブ。履歴保存の有効化・保持件数・一括削除を管理する。
+/// 削除が発生する設定変更は、確認が済むまで保存済みの値に反映しない。
+@Observable
 @MainActor
-struct HistorySettingsView: View {
+final class HistoryPreferences {
     let settingsService: SettingsService
     let historyService: HistoryService
+    var showingDeleteConfirmation = false
+    var showingDisableConfirmation = false
+    private(set) var pendingMaxCount: Int?
+
+    init(settingsService: SettingsService, historyService: HistoryService) {
+        self.settingsService = settingsService
+        self.historyService = historyService
+    }
+
+    var historyEnabled: Bool {
+        get { settingsService.isHistoryEnabled }
+        set {
+            if !newValue, historyService.recordCount() > 0 {
+                showingDisableConfirmation = true
+            } else {
+                settingsService.isHistoryEnabled = newValue
+            }
+        }
+    }
+
+    func disableAndDelete() {
+        historyService.deleteAll()
+        disableSaving()
+    }
+
+    func disableSaving() {
+        settingsService.isHistoryEnabled = false
+    }
+
+    var maxCount: Int {
+        get { pendingMaxCount ?? settingsService.maxHistoryCount }
+        set {
+            if historyService.recordCount() > newValue {
+                pendingMaxCount = newValue
+            } else {
+                applyMaxHistoryCount(newValue)
+            }
+        }
+    }
+
+    var confirmingLimit: Bool {
+        get { pendingMaxCount != nil }
+        set {
+            if !newValue { pendingMaxCount = nil }
+        }
+    }
+
+    func applyMaxHistoryCount(_ limit: Int) {
+        pendingMaxCount = nil
+        settingsService.maxHistoryCount = limit
+        historyService.trimToLimit(settingsService.maxHistoryCount)
+    }
+
+    func requestDeleteAll() {
+        showingDeleteConfirmation = true
+    }
+}
+
+@MainActor
+struct HistorySettingsView: View {
+    @State private var preferences: HistoryPreferences
     let onShowHistory: () -> Void
 
-    @State private var showingDeleteConfirmation = false
-    @State private var showingDisableConfirmation = false
-    /// 確認待ちの新しい上限。確認中は Picker に表示し、確定するまで設定には書き込まない。
-    @State private var pendingMaxCount: Int?
+    init(preferences: HistoryPreferences, onShowHistory: @escaping () -> Void) {
+        _preferences = State(initialValue: preferences)
+        self.onShowHistory = onShowHistory
+    }
 
-    private var bundle: Bundle { settingsService.localizationBundle }
-    private let maxCountOptions = [50, 100, 200, 500]
+    private var bundle: Bundle { preferences.settingsService.localizationBundle }
+    private static let maxCountOptions = [50, 100, 200, 500]
 
     var body: some View {
         Form {
@@ -35,10 +97,7 @@ struct HistorySettingsView: View {
         Section(String(localized: "Storage", bundle: bundle, comment: "History storage section header")) {
             Toggle(
                 String(localized: "Save OCR History", bundle: bundle, comment: "Toggle for history saving"),
-                isOn: Binding(
-                    get: { settingsService.isHistoryEnabled },
-                    set: { requestHistoryEnabled($0) }
-                )
+                isOn: $preferences.historyEnabled
             )
             .confirmationDialog(
                 String(
@@ -46,7 +105,7 @@ struct HistorySettingsView: View {
                     bundle: bundle,
                     comment: "Confirmation title when turning off history while records exist"
                 ),
-                isPresented: $showingDisableConfirmation
+                isPresented: $preferences.showingDisableConfirmation
             ) {
                 Button(
                     String(
@@ -54,20 +113,17 @@ struct HistorySettingsView: View {
                         bundle: bundle,
                         comment: "Button to delete existing history and turn off history saving"
                     ),
-                    role: .destructive
-                ) {
-                    historyService.deleteAll()
-                    settingsService.isHistoryEnabled = false
-                }
+                    role: .destructive,
+                    action: preferences.disableAndDelete
+                )
                 Button(
                     String(
                         localized: "Keep History",
                         bundle: bundle,
                         comment: "Button to keep existing history and turn off history saving"
-                    )
-                ) {
-                    settingsService.isHistoryEnabled = false
-                }
+                    ),
+                    action: preferences.disableSaving
+                )
             } message: {
                 Text(
                     String(
@@ -88,15 +144,12 @@ struct HistorySettingsView: View {
             .font(.caption)
             .foregroundStyle(.secondary)
 
-            if settingsService.isHistoryEnabled {
+            if preferences.historyEnabled {
                 Picker(
                     String(localized: "Maximum History Count", bundle: bundle, comment: "Picker for max history count"),
-                    selection: Binding(
-                        get: { pendingMaxCount ?? settingsService.maxHistoryCount },
-                        set: { requestMaxHistoryCount($0) }
-                    )
+                    selection: $preferences.maxCount
                 ) {
-                    ForEach(maxCountOptions, id: \.self) { count in
+                    ForEach(Self.maxCountOptions, id: \.self) { count in
                         Text(count, format: .number)
                             .tag(count)
                     }
@@ -107,15 +160,8 @@ struct HistorySettingsView: View {
                         bundle: bundle,
                         comment: "Confirmation title when a lower history limit would delete records"
                     ),
-                    isPresented: Binding(
-                        get: { pendingMaxCount != nil },
-                        set: { isPresented in
-                            if !isPresented {
-                                pendingMaxCount = nil
-                            }
-                        }
-                    ),
-                    presenting: pendingMaxCount
+                    isPresented: $preferences.confirmingLimit,
+                    presenting: preferences.pendingMaxCount
                 ) { newLimit in
                     Button(
                         String(
@@ -125,7 +171,7 @@ struct HistorySettingsView: View {
                         ),
                         role: .destructive
                     ) {
-                        applyMaxHistoryCount(newLimit)
+                        preferences.applyMaxHistoryCount(newLimit)
                     }
                 } message: { newLimit in
                     Text(
@@ -143,36 +189,13 @@ struct HistorySettingsView: View {
         }
     }
 
-    private func requestHistoryEnabled(_ isEnabled: Bool) {
-        if !isEnabled, historyService.recordCount() > 0 {
-            showingDisableConfirmation = true
-        } else {
-            settingsService.isHistoryEnabled = isEnabled
-        }
-    }
-
-    private func requestMaxHistoryCount(_ newLimit: Int) {
-        if historyService.recordCount() > newLimit {
-            pendingMaxCount = newLimit
-        } else {
-            applyMaxHistoryCount(newLimit)
-        }
-    }
-
-    private func applyMaxHistoryCount(_ newLimit: Int) {
-        settingsService.maxHistoryCount = newLimit
-        historyService.trimToLimit(newLimit)
-    }
-
     // MARK: - Management
 
     private var managementSection: some View {
         Section(String(localized: "Management", bundle: bundle, comment: "History management section header")) {
             HStack {
                 Spacer()
-                Button {
-                    onShowHistory()
-                } label: {
+                Button(action: onShowHistory) {
                     Text(
                         String(
                             localized: "Show All History",
@@ -189,9 +212,7 @@ struct HistorySettingsView: View {
             }
             HStack {
                 Spacer()
-                Button(role: .destructive) {
-                    showingDeleteConfirmation = true
-                } label: {
+                Button(role: .destructive, action: preferences.requestDeleteAll) {
                     Text(
                         String(localized: "Delete All History", bundle: bundle, comment: "Button to delete all history")
                     )
@@ -203,14 +224,13 @@ struct HistorySettingsView: View {
                 ))
                 .confirmationDialog(
                     String(localized: "Delete All History?", bundle: bundle, comment: "Delete confirmation title"),
-                    isPresented: $showingDeleteConfirmation
+                    isPresented: $preferences.showingDeleteConfirmation
                 ) {
                     Button(
                         String(localized: "Delete All", bundle: bundle, comment: "Confirm delete all button"),
-                        role: .destructive
-                    ) {
-                        historyService.deleteAll()
-                    }
+                        role: .destructive,
+                        action: preferences.historyService.deleteAll
+                    )
                 } message: {
                     Text(
                         String(

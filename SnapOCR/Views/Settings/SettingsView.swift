@@ -50,8 +50,7 @@ struct SettingsView: View {
                 }
 
             HistorySettingsView(
-                settingsService: settingsService,
-                historyService: historyService,
+                preferences: HistoryPreferences(settingsService: settingsService, historyService: historyService),
                 onShowHistory: onShowHistory
             )
                 .tabItem {
