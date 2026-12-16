@@ -59,6 +59,7 @@ struct WindowLifecycleTests {
             try HistoryService(modelContainer: makeInMemoryModelContainer())
         }
         delegate.settingsService.appLanguage = .japanese
+        #expect(delegate.makeStatusItemIcon(symbolName: "snapocr.missing") == nil)
         let warning = try #require(delegate.makeStatusItemIcon())
         #expect(warning.accessibilityDescription == "SnapOCR: 画面収録の権限が必要です")
         #expect(warning.tiffRepresentation != nil)
