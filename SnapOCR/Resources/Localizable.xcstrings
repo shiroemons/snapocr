@@ -1,6 +1,36 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Access OCR history" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OCR 履歴にアクセスする"
+          }
+        }
+      }
+    },
+    "History is locked" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "履歴はロックされています"
+          }
+        }
+      }
+    },
+    "Require authentication to view history" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "履歴の表示に本人認証を要求"
+          }
+        }
+      }
+    },
     "Clear copied text after 60 seconds" : {
       "localizations" : {
         "ja" : {

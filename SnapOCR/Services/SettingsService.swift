@@ -5,6 +5,7 @@
 
 import Carbon.HIToolbox
 import Foundation
+import LocalAuthentication
 import Observation
 
 enum AppearanceMode: String, CaseIterable, Identifiable {
@@ -67,6 +68,7 @@ final class SettingsService {
         static let isToastEnabled = "isToastEnabled"
         static let clearsClipboard = "clearsClipboard"
         static let isHistoryEnabled = "isHistoryEnabled"
+        static let locksHistory = "locksHistory"
         static let maxHistoryCount = "maxHistoryCount"
         static let appLanguage = "appLanguage"
     }
@@ -171,6 +173,31 @@ final class SettingsService {
 
     // MARK: - History Settings
 
+    @ObservationIgnored var makeAuthenticationContext: () -> LAContext = LAContext.init
+    private var authenticationContext: LAContext?
+    var authenticating: Bool { authenticationContext != nil }
+    private(set) var locksHistory = false {
+        didSet { defaults.set(locksHistory, forKey: Keys.locksHistory) }
+    }
+
+    func changeHistoryLock(_ enabled: Bool) {
+        authenticateHistory { self.locksHistory = enabled }
+    }
+
+    func authenticateHistory(_ action: @escaping @MainActor () -> Void) {
+        guard !authenticating else { return }
+        let reason = String(localized: "Access OCR history", bundle: localizationBundle)
+        let context = makeAuthenticationContext()
+        authenticationContext = context
+        context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { success, _ in
+            Task { @MainActor in
+                self.authenticationContext?.invalidate()
+                self.authenticationContext = nil
+                if success { action() }
+            }
+        }
+    }
+
     var isHistoryEnabled: Bool = true {
         didSet { defaults.set(isHistoryEnabled, forKey: Keys.isHistoryEnabled) }
     }
@@ -235,6 +262,7 @@ final class SettingsService {
         restore(\.isToastEnabled, forKey: Keys.isToastEnabled)
         restore(\.clearsClipboard, forKey: Keys.clearsClipboard)
         restore(\.isHistoryEnabled, forKey: Keys.isHistoryEnabled)
+        restore(\.locksHistory, forKey: Keys.locksHistory)
         restore(\.maxHistoryCount, forKey: Keys.maxHistoryCount)
     }
 

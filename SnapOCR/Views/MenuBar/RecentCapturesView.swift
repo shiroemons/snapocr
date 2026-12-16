@@ -33,7 +33,9 @@ struct RecentCapturesView: View {
 
             // オフにしたのに消えていないと誤解されないよう、保存済みの履歴も出さない
             if settingsService.isHistoryEnabled {
-                if historyService.recentRecords.isEmpty {
+                if settingsService.locksHistory {
+                    placeholder(String(localized: "History is locked", bundle: bundle))
+                } else if historyService.recentRecords.isEmpty {
                     emptyState
                 } else {
                     recentList
