@@ -2,9 +2,7 @@ import AppKit
 @testable import SnapOCR
 import Testing
 
-@Suite("VisionKit OCR")
-@MainActor
-struct OCRServiceTests {
+extension WindowLifecycleTests {
     private func render(_ lines: [String], width: CGFloat = 960) throws -> CGImage {
         let bounds = CGRect(x: 0, y: 0, width: width, height: 120 * CGFloat(max(1, lines.count)) + 120)
         let image = NSImage(size: bounds.size, flipped: false) { @Sendable rect in

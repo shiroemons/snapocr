@@ -4,7 +4,7 @@ import SwiftData
 import SwiftUI
 import Testing
 
-@Suite("Window lifecycle", .serialized)
+@Suite("Window lifecycle, ScreenCaptureKit and VisionKit", .serialized)
 @MainActor
 struct WindowLifecycleTests {
     private let settings = SettingsService(userDefaults: TestUserDefaults.make())
