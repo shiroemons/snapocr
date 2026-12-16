@@ -4,6 +4,25 @@ import SwiftUI
 import Testing
 import UserNotifications
 
+@MainActor
+private final class TestNotificationCenter: NotificationDelivering {
+    weak var delegate: (any UNUserNotificationCenterDelegate)?
+    var authorization: Result<Bool, CocoaError> = .success(true)
+    var deliveryError: CocoaError?
+    var options: [UNAuthorizationOptions] = []
+    var requests: [UNNotificationRequest] = []
+
+    func requestAuthorization(options: UNAuthorizationOptions) async throws -> Bool {
+        self.options.append(options)
+        return try authorization.get()
+    }
+
+    func add(_ request: UNNotificationRequest) async throws {
+        requests.append(request)
+        if let deliveryError { throw deliveryError }
+    }
+}
+
 @Suite("NotificationService Tests")
 @MainActor
 struct NotificationServiceTests {
@@ -11,14 +30,17 @@ struct NotificationServiceTests {
         NotificationService.notificationBody(for: text, previewEnabled: true, bundle: .main)
     }
 
-    @Test func notificationAndSoundRespectIndependentSettings() throws {
+    @Test func notificationAndSoundRespectIndependentSettings() async throws {
         let settings = SettingsService(userDefaults: TestUserDefaults.make())
         settings.appLanguage = .english
-        var requests: [UNNotificationRequest] = []
+        let center = TestNotificationCenter()
         var sounds: [String] = []
-        let service = NotificationService(deliver: { requests.append($0) }, sound: { sounds.append($0) })
+        let service = NotificationService(center: center, sound: { sounds.append($0) })
         service.notifySuccess(text: "Secret", settings: settings)
-        let first = try #require(requests.first)
+        await waitUntil("通知を配信") { center.requests.count == 1 }
+        let first = try #require(center.requests.first)
+        #expect(center.delegate != nil)
+        #expect(center.options == [[.alert]])
         #expect(first.content.title == "Text Copied")
         #expect(first.content.body == "Characters copied: 6")
         #expect(first.content.sound == nil)
@@ -26,12 +48,36 @@ struct NotificationServiceTests {
         settings.isNotificationPreviewEnabled = true
         settings.isCompletionSoundEnabled = false
         service.notifySuccess(text: "Preview", settings: settings)
-        #expect(requests.last?.identifier == first.identifier)
-        #expect(requests.last?.content.body == "Preview")
+        await waitUntil("プレビューを配信") { center.requests.count == 2 }
+        #expect(center.requests.last?.identifier == first.identifier)
+        #expect(center.requests.last?.content.body == "Preview")
         settings.isNotificationCenterEnabled = false
         service.notifySuccess(text: "Hidden", settings: settings)
-        #expect(requests.count == 2)
+        #expect(center.requests.count == 2)
         #expect(sounds == [settings.completionSoundName])
+    }
+
+    @Test func deniedOrFailedAuthorizationDoesNotDeliverAndRetryCanSucceed() async {
+        let settings = SettingsService(userDefaults: TestUserDefaults.make())
+        settings.isCompletionSoundEnabled = false
+        let center = TestNotificationCenter()
+        let service = NotificationService(center: center)
+        center.authorization = .success(false)
+        service.notifySuccess(text: "Denied", settings: settings)
+        await waitUntil("権限拒否") { center.options.count == 1 }
+        center.authorization = .failure(CocoaError(.userCancelled))
+        service.notifySuccess(text: "Unavailable", settings: settings)
+        await waitUntil("権限要求失敗") { center.options.count == 2 }
+        #expect(center.requests.isEmpty)
+        center.authorization = .success(true)
+        center.deliveryError = CocoaError(.userCancelled)
+        service.notifySuccess(text: "Failed", settings: settings)
+        await waitUntil("配信失敗") { center.requests.count == 1 }
+        center.deliveryError = nil
+        settings.isNotificationPreviewEnabled = true
+        service.notifySuccess(text: "Recovery", settings: settings)
+        await waitUntil("再配信") { center.requests.count == 2 }
+        #expect(center.requests.last?.content.body == "Recovery")
     }
 
     @Test func toastReplacesErrorAndAnnouncesOnlyTitle() async throws {
