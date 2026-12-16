@@ -81,8 +81,10 @@ jobs:
             -resultBundlePath "$RUNNER_TEMP/TestResults.xcresult" \
             | xcbeautify --renderer github-actions
 
-      - name: Report coverage
-        run: xcrun xccov view --report --only-targets "$RUNNER_TEMP/TestResults.xcresult"
+      - name: Require full app line coverage
+        run: |
+          xcrun xccov view --report --only-targets "$RUNNER_TEMP/TestResults.xcresult"
+          bash scripts/check-coverage.sh "$RUNNER_TEMP/TestResults.xcresult"
 
       - name: Upload test results
         if: failure()
