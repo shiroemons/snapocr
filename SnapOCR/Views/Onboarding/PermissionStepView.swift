@@ -25,8 +25,10 @@ struct PermissionStepView: View {
                     comment: "Permission step title"
                 ),
                 description: String(
-                    // swiftlint:disable:next line_length
-                    localized: "SnapOCR needs permission to capture your screen in order to recognize text. Your screen contents are processed entirely on-device and never sent anywhere.",
+                    localized: """
+                    SnapOCR needs permission to capture your screen in order to recognize text. \
+                    Your screen contents are processed entirely on-device and never sent anywhere.
+                    """,
                     bundle: bundle,
                     comment: "Permission step description explaining why screen recording access is required"
                 )

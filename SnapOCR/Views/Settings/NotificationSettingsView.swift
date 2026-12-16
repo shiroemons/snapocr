@@ -17,7 +17,7 @@ struct NotificationSettingsView: View {
     private let availableSounds = [
         "Basso", "Blow", "Bottle", "Frog", "Funk",
         "Glass", "Hero", "Morse", "Ping", "Pop",
-        "Purr", "Sosumi", "Submarine", "Tink",
+        "Purr", "Sosumi", "Submarine", "Tink"
     ]
 
     var body: some View {
@@ -58,8 +58,9 @@ struct NotificationSettingsView: View {
             )
             Text(
                 String(
-                    // swiftlint:disable:next line_length
-                    localized: "Show a macOS notification when text is copied. By default, it shows only the character count.",
+                    localized: """
+                    Show a macOS notification when text is copied. By default, it shows only the character count.
+                    """,
                     bundle: bundle,
                     comment: "Notification center description"
                 )
@@ -82,8 +83,10 @@ struct NotificationSettingsView: View {
             .disabled(!settingsService.isNotificationCenterEnabled)
             Text(
                 String(
-                    // swiftlint:disable:next line_length
-                    localized: "Includes the beginning of the recognized text in the notification. It can be seen during screen sharing and in the notification history.",
+                    localized: """
+                    Includes the beginning of the recognized text in the notification. \
+                    It can be seen during screen sharing and in the notification history.
+                    """,
                     bundle: bundle,
                     comment: "Description of the notification preview toggle"
                 )
