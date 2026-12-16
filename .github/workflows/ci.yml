@@ -44,7 +44,7 @@ jobs:
 
       - name: Build (Debug)
         run: |
-          set -o pipefail && xcodebuild build-for-testing \
+          set -o pipefail && xcodebuild clean build-for-testing \
             -scheme SnapOCR \
             -destination 'platform=macOS' \
             -configuration Debug \
@@ -52,7 +52,11 @@ jobs:
             SWIFT_TREAT_WARNINGS_AS_ERRORS=YES \
             CODE_SIGNING_ALLOWED=NO \
             -disableAutomaticPackageResolution \
+            | tee "$RUNNER_TEMP/compiler.log" \
             | xcbeautify --renderer github-actions
+
+      - name: Analyze Swift
+        run: bash scripts/analyze.sh "$RUNNER_TEMP/compiler.log"
 
       - name: Build (Release)
         run: |

@@ -105,13 +105,20 @@ To inspect the time and memory measurements for opening and searching 500 encryp
 
 ### Lint
 
-CI treats Swift warnings and SwiftLint violations as errors. It also checks workflow definitions and shell scripts.
+Debug and Release builds treat Swift warnings as errors. CI runs SwiftLint on app and test sources, including type-aware checks using the full Debug build log. It also checks workflow definitions and shell scripts.
 
 ```bash
 brew install swiftlint actionlint shellcheck
 swiftlint --strict
 actionlint
 shellcheck build.sh scripts/*.sh
+
+# Use a fresh build directory so the compiler log covers every source file.
+work=$(mktemp -d)
+xcodebuild build-for-testing -scheme SnapOCR -destination 'platform=macOS' \
+  -disableAutomaticPackageResolution -derivedDataPath "$work/build" \
+  CODE_SIGNING_ALLOWED=NO > "$work/compiler.log" && \
+  bash scripts/analyze.sh "$work/compiler.log"
 ```
 
 ## Documentation
