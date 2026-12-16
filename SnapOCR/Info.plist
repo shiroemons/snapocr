@@ -10,6 +10,8 @@
 	<string>1AdG0un/J5hcpoyPEKw7/M4U/oA5mLZ8j6K9+xFtFpg=</string>
 	<key>SURequireSignedFeed</key>
 	<true/>
+	<key>SUAllowsPackageUpdates</key>
+	<false/>
 	<key>SUVerifyUpdateBeforeExtraction</key>
 	<true/>
 </dict>

@@ -26,8 +26,12 @@ struct UpdateServiceTests {
     }
 
     /// サンドボックス内からの更新と、展開前の署名検証を有効にする Sparkle の設定。
-    @Test(arguments: ["SUEnableInstallerLauncherService", "SUVerifyUpdateBeforeExtraction"])
+    @Test(arguments: ["SUEnableInstallerLauncherService", "SUVerifyUpdateBeforeExtraction", "SURequireSignedFeed"])
     func sparkleOptionIsEnabled(key: String) {
         #expect(appBundle.object(forInfoDictionaryKey: key) as? Bool == true)
+    }
+
+    @Test func installerPackagesAreDisabled() {
+        #expect(appBundle.object(forInfoDictionaryKey: "SUAllowsPackageUpdates") as? Bool == false)
     }
 }

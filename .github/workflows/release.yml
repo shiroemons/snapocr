@@ -16,8 +16,8 @@ env:
   APP_NAME: SnapOCR
   SCHEME: SnapOCR
   SIGNING_IDENTITY: Developer ID Application
-  SPARKLE_VERSION: 2.10.1
-  SPARKLE_SHA256: 1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27
+  SPARKLE_VERSION: 2.11.0
+  SPARKLE_SHA256: 34940e60a4f8a0b1c3bcbb8a6ecc15a0708b55d0b667e9a3bfc732df354bb89e
 
 defaults:
   run:
@@ -98,6 +98,7 @@ jobs:
           P12_PATH="$RUNNER_TEMP/certificate.p12"
           trap 'rm -f "$P12_PATH"' EXIT
 
+          security list-keychains -d user > "$RUNNER_TEMP/original-keychains"
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           # 以降で失敗しても Cleanup が削除できるよう、作成の直後に渡す。
           echo "KEYCHAIN_PATH=$KEYCHAIN_PATH" >> "$GITHUB_ENV"
@@ -110,7 +111,7 @@ jobs:
 
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s \
             -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain-db
+          xargs security list-keychains -d user -s "$KEYCHAIN_PATH" < "$RUNNER_TEMP/original-keychains"
 
       - name: Build
         env:
@@ -185,11 +186,20 @@ jobs:
       - name: Upload to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" "$DMG_PATH" --clobber
-          else
+          if ! ASSETS="$(gh release view "$TAG" --json assets)"; then
             gh release create "$TAG" "$DMG_PATH" --verify-tag --generate-notes
+          elif jq -e --arg name "$APP_NAME.dmg" 'any(.assets[]; .name == $name)' <<< "$ASSETS" > /dev/null; then
+            # 公開済みのバイト列を変えると、配信中の署名と Cask のハッシュが無効になる。
+            mkdir "$RUNNER_TEMP/published"
+            gh release download "$TAG" --pattern "$APP_NAME.dmg" --dir "$RUNNER_TEMP/published"
+            PUBLISHED="$RUNNER_TEMP/published/$APP_NAME.dmg"
+            codesign --verify --strict -R="anchor apple generic and certificate leaf[subject.OU] = \"$APPLE_TEAM_ID\"" "$PUBLISHED"
+            spctl -a -t open --context context:primary-signature -v "$PUBLISHED"
+            echo "DMG_PATH=$PUBLISHED" >> "$GITHUB_ENV"
+          else
+            gh release upload "$TAG" "$DMG_PATH"
           fi
 
       - name: Generate appcast
@@ -210,10 +220,12 @@ jobs:
             --download-url-prefix "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/" \
             "$RELEASES_DIR"
 
-          # アプリは SURequireSignedFeed で署名を必須にしているので、署名なしで配信すると更新を確認できなくなる。
+          # SURequireSignedFeed に従って generate_appcast が署名した内容を配信前に検証する。
+          FEED="$RELEASES_DIR/appcast.xml"
+          test "$(xmllint --xpath 'string(/rss/channel/*[local-name()="bundleIdentifier"])' "$FEED")" = "com.shiroemons.snapocr"
+          test "$(xmllint --xpath 'string(/rss/channel/item/*[local-name()="version"])' "$FEED")" = "$VERSION"
           printf '%s' "$SPARKLE_PRIVATE_KEY" | "$SPARKLE_BIN/sign_update" \
-            --ed-key-file - \
-            "$RELEASES_DIR/appcast.xml"
+            --ed-key-file - --verify "$FEED"
 
           echo "RELEASES_DIR=$RELEASES_DIR" >> "$GITHUB_ENV"
 
@@ -243,6 +255,7 @@ jobs:
       - name: Update Homebrew tap
         env:
           GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          GIT_CONFIG_GLOBAL: ${{ runner.temp }}/tap.gitconfig
         run: |
           SHA256="$(shasum -a 256 "$DMG_PATH" | awk '{print $1}')"
 
@@ -293,4 +306,7 @@ jobs:
         run: |
           if [ -n "${KEYCHAIN_PATH:-}" ] && [ -f "$KEYCHAIN_PATH" ]; then
             security delete-keychain "$KEYCHAIN_PATH"
+          fi
+          if [ -s "$RUNNER_TEMP/original-keychains" ]; then
+            xargs security list-keychains -d user -s < "$RUNNER_TEMP/original-keychains"
           fi
