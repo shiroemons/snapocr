@@ -19,7 +19,10 @@ struct CaptureServiceTests {
         task.cancel()
         await #expect(throws: CancellationError.self) { try await task.value }
     }
+}
 
+// 画面全体を覆う選択ウィンドウやアプリの起動処理と同時に撮影しない。
+extension WindowLifecycleTests {
     @Test func recognizesOnlyTheTestWindowUsingScreenCaptureKit() async throws {
         let frame = CGRect(x: 0, y: 0, width: 480, height: 130)
         let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
@@ -33,8 +36,10 @@ struct CaptureServiceTests {
         label.textColor = .black
         label.frame = CGRect(x: 60, y: 30, width: 360, height: 70)
         window.contentView?.addSubview(label)
-        window.orderBack(nil)
+        window.center()
+        window.orderFrontRegardless()
         window.display()
+        #expect(window.isVisible)
 
         // テスト用ウィンドウだけを指定し、デスクトップや他のアプリはキャプチャしない。
         let content = try await SCShareableContent.currentProcess
@@ -53,7 +58,9 @@ struct CaptureServiceTests {
         let result = try await OCRService().recognizeText(from: image, languages: ["en"])
         #expect(result.trimmingCharacters(in: .whitespacesAndNewlines) == "Hello World")
     }
+}
 
+extension CaptureServiceTests {
     // MARK: - Scale Factor
 
     @Test func geometryAtScale1() {
