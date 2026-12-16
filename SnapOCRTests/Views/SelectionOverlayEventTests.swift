@@ -23,6 +23,30 @@ final class SelectionOverlayEventTests {
         #expect(result == nil)
     }
 
+    @Test func visibleOverlayTracksMovementAndEscapeDismissesIt() async throws {
+        let screen = try #require(NSScreen.main)
+        let window = SelectionOverlayWindow(screen: screen)
+        defer { window.dismiss() }
+        let view = window.overlayView
+        window.show()
+        #expect(window.isVisible)
+        #expect(window.firstResponder === view)
+        view.updateTrackingAreas()
+        view.updateTrackingAreas()
+        #expect(view.trackingAreas.count == 1)
+        view.mouseMoved(with: try mouseEvent(.mouseMoved, at: start))
+        #expect(view.mouseLocation == start)
+        // 静止中にもタイマーがマウス位置を更新し、再表示時の古い座標が残らないことを確認する。
+        let outside = CGPoint(x: -100, y: -100)
+        view.mouseLocation = outside
+        await waitUntil("マウス位置を再取得") { view.mouseLocation != outside }
+        window.overlayView.onSelectionCancelled = { [weak window] in window?.dismiss() }
+        view.keyDown(with: try escapeKey())
+        #expect(!window.isVisible)
+        #expect(window.ignoresMouseEvents)
+        #expect(view.onSelectionCancelled == nil)
+    }
+
     @Test func completionReturnsDisplayGeometryAndDisarmsCancellation() async throws {
         let rect = CGRect(x: 2, y: 3, width: 50, height: 30)
         let result = await SelectionOverlayWindow.selectRegion { window in
@@ -120,13 +144,7 @@ final class SelectionOverlayEventTests {
         let end = CGPoint(x: 100, y: 60)
         overlay.mouseDown(with: try mouseEvent(.leftMouseDown, at: start))
         overlay.mouseDragged(with: try mouseEvent(.leftMouseDragged, at: end))
-        let escape = try #require(NSEvent.keyEvent(
-            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
-            context: nil, characters: "\u{1B}", charactersIgnoringModifiers: "\u{1B}", isARepeat: false,
-            keyCode: UInt16(kVK_Escape)
-        ))
-
-        overlay.keyDown(with: escape)
+        overlay.keyDown(with: try escapeKey())
         overlay.mouseUp(with: try mouseEvent(.leftMouseUp, at: end))
 
         #expect(selections.isEmpty)
@@ -139,6 +157,14 @@ final class SelectionOverlayEventTests {
 
         #expect(selections.isEmpty)
         #expect(cancellations == 0)
+    }
+
+    private func escapeKey() throws -> NSEvent {
+        try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+            context: nil, characters: "\u{1B}", charactersIgnoringModifiers: "\u{1B}", isARepeat: false,
+            keyCode: UInt16(kVK_Escape)
+        ))
     }
 
     private func mouseEvent(_ type: NSEvent.EventType, at point: CGPoint) throws -> NSEvent {
