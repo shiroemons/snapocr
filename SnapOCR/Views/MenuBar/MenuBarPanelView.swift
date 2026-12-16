@@ -22,6 +22,7 @@ struct MenuBarPanelView: View {
     let onCheckForUpdates: () -> Void
     let onQuit: () -> Void
     var application: any MenuApplication = NSApplication.shared
+    var preferences = MaterialPreferences()
 
     private var bundle: Bundle { settingsService.localizationBundle }
 
@@ -37,6 +38,7 @@ struct MenuBarPanelView: View {
     }
 
     var body: some View {
+        let material = preferences.resolve(settingsService)
         VStack(spacing: 0) {
             if !permissionService.isScreenCapturePermitted {
                 PermissionWarningBanner(settingsService: settingsService, onOpenSettings: openPermissions)
@@ -71,6 +73,8 @@ struct MenuBarPanelView: View {
             )
         }
         .frame(width: Self.panelWidth)
+        .environment(\.controlMaterial, material)
+        .background { PanelBackground(material: material).clipShape(.rect(cornerRadius: 12)) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(
             Text(

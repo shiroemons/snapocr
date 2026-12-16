@@ -7,6 +7,7 @@ import SwiftUI
 
 @MainActor
 struct CaptureActionView: View {
+    @Environment(\.controlMaterial) private var material
     let settingsService: SettingsService
     let hotkeyLabel: String
     let isPermissionGranted: Bool
@@ -27,8 +28,10 @@ struct CaptureActionView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 4)
+                .frame(minHeight: material == .glass ? 36 : nil)
+                .contentShape(.capsule)
             }
-            .buttonStyle(.borderedProminent)
+            .modifier(CaptureButtonStyle())
             .controlSize(.large)
             .disabled(!isPermissionGranted)
             .accessibilityHint(
@@ -51,11 +54,25 @@ struct CaptureActionView: View {
                 comment: "Hotkey label shown below capture button"
             ))
                 .font(.caption2)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(Color.supportingText)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .accessibilityElement(children: .combine)
+    }
+}
+
+private struct CaptureButtonStyle: ViewModifier {
+    @Environment(\.controlMaterial) private var material
+
+    func body(content: Content) -> some View {
+        if material == .glass {
+            // キーウィンドウにならないメニューでも有効なラベルが淡くならないよう、背景にだけガラスを適用する。
+            content.buttonStyle(.plain)
+                .glassEffect(.regular.interactive(), in: .capsule)
+        } else {
+            content.buttonStyle(.borderedProminent)
+        }
     }
 }
 

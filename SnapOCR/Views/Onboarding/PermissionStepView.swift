@@ -55,7 +55,7 @@ struct PermissionStepView: View {
                 )
                 .font(.subheadline)
                 .fontWeight(.medium)
-                .foregroundStyle(statusColor)
+                .foregroundStyle(.primary)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
@@ -80,7 +80,7 @@ struct PermissionStepView: View {
                         )
                     }
                 }
-                .buttonStyle(.borderedProminent)
+                .modifier(PrimaryActionStyle())
                 .controlSize(.large)
             }
         }

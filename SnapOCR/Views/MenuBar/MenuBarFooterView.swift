@@ -76,7 +76,7 @@ struct MenuBarFooterView: View {
 
             Text(Self.versionString)
                 .font(.caption2)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(Color.supportingText)
                 .monospacedDigit()
 
             Spacer()

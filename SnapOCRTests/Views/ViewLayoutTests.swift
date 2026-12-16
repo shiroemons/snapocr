@@ -12,7 +12,9 @@ struct ViewLayoutTests {
     private let settings = SettingsService(userDefaults: TestUserDefaults.make())
     private let permission = PermissionService(preflight: { false })
 
-    @Test func disabledHistoryKeepsTheSameMenuRegardlessOfStoredText() throws {
+    @Test(arguments: [true, false])
+    func disabledHistoryKeepsTheSameMenuRegardlessOfStoredText(glass: Bool) throws {
+        settings.isLiquidGlassEnabled = glass
         let history = try HistoryService(modelContainer: makeInMemoryModelContainer())
         let panel = MenuBarPanelView(
             permissionService: permission, settingsService: settings, historyService: history,
@@ -30,9 +32,10 @@ struct ViewLayoutTests {
         #expect(history.recordCount() == 1)
     }
 
-    @Test(arguments: [AppLanguage.english, .japanese])
-    func onboardingFitsItsWindow(language: AppLanguage) {
+    @Test(arguments: [AppLanguage.english, .japanese], [true, false])
+    func onboardingFitsItsWindow(language: AppLanguage, glass: Bool) {
         settings.appLanguage = language
+        settings.isLiquidGlassEnabled = glass
         var granted = false
         let screenAccess = PermissionService { granted }
         defer { screenAccess.stopMonitoring() }
@@ -141,6 +144,18 @@ extension ViewLayoutTests {
 
         // 実行環境で透明度が低減されていても、明暗両方で履歴バーの余白と内容領域を確認する。
         for scheme in [ColorScheme.light, .dark] {
+            let panel = Button("Capture") {}
+                .modifier(PrimaryActionStyle())
+                .environment(\.controlMaterial, material)
+                .background { PanelBackground(material: material) }
+                .environment(\.colorScheme, scheme)
+            expectFits(panel, width: 320, height: 60)
+            let capture = CaptureActionView(
+                settingsService: settings, hotkeyLabel: "⌃⇧O", isPermissionGranted: true, onCapture: {}
+            )
+            .environment(\.controlMaterial, material)
+            .environment(\.colorScheme, scheme)
+            expectFits(capture, width: 320, height: 110)
             let bar = Color.clear
                 .frame(width: 484, height: 32)
                 .modifier(HistoryBarStyle())

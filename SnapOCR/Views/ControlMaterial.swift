@@ -4,6 +4,19 @@ extension EnvironmentValues {
     @Entry var controlMaterial: ControlMaterial = .standard
 }
 
+struct MaterialPreferences: DynamicProperty {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func resolve(_ settings: SettingsService) -> ControlMaterial {
+        ControlMaterial(
+            glassEnabled: settings.isLiquidGlassEnabled,
+            reduceTransparency: reduceTransparency,
+            contrast: contrast
+        )
+    }
+}
+
 enum ControlMaterial {
     case standard
     case glass
@@ -25,6 +38,37 @@ enum ControlMaterial {
             Color.clear
         case .opaque:
             Color(nsColor: .windowBackgroundColor)
+        }
+    }
+}
+
+struct PrimaryActionStyle: ViewModifier {
+    @Environment(\.controlMaterial) private var material
+
+    func body(content: Content) -> some View {
+        if material == .glass {
+            content.buttonStyle(.glassProminent).tint(.selectionFill)
+        } else {
+            content.buttonStyle(.borderedProminent)
+        }
+    }
+}
+
+// メニューや通知の外枠はホストに任せ、アプリが描く領域内だけで明暗を整える。
+struct PanelBackground: View {
+    let material: ControlMaterial
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let base = Color(nsColor: .windowBackgroundColor)
+        if material == .glass {
+            LinearGradient(
+                colors: [.indigo.opacity(0.16), .clear, .teal.opacity(0.14)],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            )
+            .background(scheme == .dark ? Color.black.opacity(0.78) : Color.white.opacity(0.78))
+        } else {
+            base
         }
     }
 }

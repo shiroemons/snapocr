@@ -36,7 +36,7 @@ struct RecentCapturesView: View {
             Text(String(localized: "Recent Captures", bundle: bundle, comment: "Section header for recent captures"))
                 .font(.caption)
                 .fontWeight(.semibold)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.supportingText)
                 .padding(.horizontal, 12)
 
             // オフにしたのに消えていないと誤解されないよう、保存済みの履歴も出さない
@@ -85,7 +85,7 @@ struct RecentCapturesView: View {
             Spacer()
             Text(text)
                 .font(.caption)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(Color.supportingText)
             Spacer()
         }
         .padding(.vertical, 16)
@@ -116,7 +116,7 @@ struct RecentCapturesView: View {
 
                         RelativeTimeText(date: record.timestamp, locale: settingsService.locale)
                             .font(.caption2)
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(Color.supportingText)
                     }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 4)

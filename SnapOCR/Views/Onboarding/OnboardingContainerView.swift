@@ -61,6 +61,7 @@ struct OnboardingContainerView: View {
                 .padding(.top, 16)
         }
         .frame(width: Self.size.width, height: Self.size.height)
+        .modifier(WindowBackdrop(settings: settingsService))
         .animation(.easeInOut(duration: 0.25), value: flow.step)
     }
 
@@ -121,7 +122,7 @@ struct OnboardingContainerView: View {
                     action: flow.advance
                 )
                 .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.supportingText)
             }
             if flow.step == .completion {
                 Button(
@@ -132,7 +133,7 @@ struct OnboardingContainerView: View {
                     ),
                     action: finish
                 )
-                .buttonStyle(.borderedProminent)
+                .modifier(PrimaryActionStyle())
                 .controlSize(.large)
                 .keyboardShortcut(.defaultAction)
                 .accessibilityHint(
@@ -147,7 +148,7 @@ struct OnboardingContainerView: View {
                     String(localized: "Next", bundle: bundle, comment: "Button to advance to the next onboarding step"),
                     action: flow.advance
                 )
-                .buttonStyle(.borderedProminent)
+                .modifier(PrimaryActionStyle())
                 .keyboardShortcut(.defaultAction)
                 .disabled(needsPermission)
             }

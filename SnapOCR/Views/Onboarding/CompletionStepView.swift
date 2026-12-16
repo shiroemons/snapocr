@@ -85,7 +85,7 @@ struct CompletionStepView: View {
 
                             Text(step.description)
                                 .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.supportingText)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }

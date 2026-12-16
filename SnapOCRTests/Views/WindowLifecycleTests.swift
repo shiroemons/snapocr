@@ -108,7 +108,11 @@ struct WindowLifecycleTests {
         #expect(!settings.hasCompletedOnboarding)
         #expect(history.recordCount() == 1)
     }
+}
 
+// MARK: - Liquid Glass
+
+extension WindowLifecycleTests {
     private func blendsBehindWindow(_ view: NSView) -> Bool {
         if let effect = view as? NSVisualEffectView, effect.blendingMode == .behindWindow,
            effect.material == .underWindowBackground {
@@ -149,6 +153,32 @@ struct WindowLifecycleTests {
         }
     }
 
+    @Test func glassPreservesOnboardingStepAndContentArea() async throws {
+        let welcome = OnboardingWindow(settingsService: settings, permissionService: permission)
+        let window = welcome.window
+        defer { window.close() }
+        let host = try #require(window.contentView as? NSHostingView<OnboardingContainerView>)
+        let layout = window.contentLayoutRect
+        host.rootView.flow.advance()
+        let workspace = NSWorkspace.shared
+        let opaque = workspace.accessibilityDisplayShouldReduceTransparency
+            || workspace.accessibilityDisplayShouldIncreaseContrast
+        for enabled in [false, true, false] {
+            settings.isLiquidGlassEnabled = enabled
+            let glass = enabled && !opaque
+            await waitUntil("初期設定の背景とタイトルバーに外観を反映") {
+                host.layoutSubtreeIfNeeded()
+                return window.styleMask.contains(.fullSizeContentView)
+                    && window.titlebarAppearsTransparent == glass
+                    && window.isOpaque == !glass
+                    && blendsBehindWindow(host) == glass
+            }
+            #expect(window.contentLayoutRect == layout)
+            #expect(host.rootView.flow.step == .permission)
+            #expect(!settings.hasCompletedOnboarding)
+        }
+    }
+
     @Test func glassExtendsBehindHistoryTitleWithoutMovingContent() async throws {
         settings.appLanguage = .english
         let history = try HistoryService(modelContainer: makeInMemoryModelContainer())
@@ -178,7 +208,11 @@ struct WindowLifecycleTests {
             #expect(window.title == "OCR History")
         }
     }
+}
 
+// MARK: - Menu and application lifecycle
+
+extension WindowLifecycleTests {
     @Test func openingMenuRefreshesPermissionsAndAccessibleIcon() throws {
         let delegate = AppDelegate(
             defaults: TestUserDefaults.make(), permissionService: PermissionService { true },

@@ -4,15 +4,10 @@ import SwiftUI
 struct WindowBackdrop: ViewModifier {
     let settings: SettingsService
     var isSettingsWindow = false
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
+    var preferences = MaterialPreferences()
 
     func body(content: Content) -> some View {
-        let material = ControlMaterial(
-            glassEnabled: settings.isLiquidGlassEnabled,
-            reduceTransparency: reduceTransparency,
-            contrast: contrast
-        )
+        let material = preferences.resolve(settings)
         content
             .environment(\.controlMaterial, material)
             .background { WindowBackground(material: material, isSettingsWindow: isSettingsWindow) }
