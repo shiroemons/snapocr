@@ -178,7 +178,7 @@ extension HistoryListView {
                             if isEditing {
                                 toggleSelection(recordID)
                             } else {
-                                copyRecord(record)
+                                copyFeedback.copy(record, bundle: bundle)
                             }
                         },
                         onDelete: {
@@ -187,7 +187,7 @@ extension HistoryListView {
                     )
                     .contextMenu {
                         Button(String(localized: "Copy", bundle: bundle, comment: "Context menu copy")) {
-                            copyRecord(record)
+                            copyFeedback.copy(record, bundle: bundle)
                         }
                         Divider()
                         Button(
@@ -199,10 +199,7 @@ extension HistoryListView {
                     }
                 }
                 .onDelete { offsets in
-                    let recordsToDelete = offsets.map { records[$0] }
-                    for record in recordsToDelete {
-                        historyService.delete(record)
-                    }
+                    deleteSelected(Set(offsets.map { records[$0].persistentModelID }))
                 }
             }
             .listStyle(.inset)
@@ -289,15 +286,6 @@ extension HistoryListView {
 // MARK: - Actions
 
 extension HistoryListView {
-    private func copyRecord(_ record: CaptureRecord) {
-        let announcement = String(
-            localized: "Copied to Clipboard",
-            bundle: bundle,
-            comment: "Toast notification title when OCR text is copied to clipboard"
-        )
-        copyFeedback.copy(record, announcement: announcement)
-    }
-
     private func toggleSelection(_ id: PersistentIdentifier) {
         if selectedIDs.contains(id) {
             selectedIDs.remove(id)

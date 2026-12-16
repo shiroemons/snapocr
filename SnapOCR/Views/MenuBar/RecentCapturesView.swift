@@ -87,22 +87,15 @@ struct RecentCapturesView: View {
         VStack(spacing: 0) {
             ForEach(historyService.recentRecords) { record in
                 Button {
-                    copyRecord(record)
+                    copyFeedback.copy(record, bundle: bundle)
                 } label: {
+                    let isCopied = copyFeedback.copiedRecordID == record.persistentModelID
                     HStack(spacing: 8) {
-                        Image(
-                            systemName: copyFeedback.copiedRecordID == record.persistentModelID
-                                ? "checkmark.circle.fill"
-                                : "doc.on.clipboard"
-                        )
-                        .foregroundStyle(
-                            copyFeedback.copiedRecordID == record.persistentModelID
-                                ? .green
-                                : .secondary
-                        )
-                        .frame(width: 14)
-                        .font(.caption)
-                        .accessibilityHidden(true)
+                        Image(systemName: isCopied ? "checkmark.circle.fill" : "doc.on.clipboard")
+                            .foregroundStyle(isCopied ? .green : .secondary)
+                            .frame(width: 14)
+                            .font(.caption)
+                            .accessibilityHidden(true)
 
                         Text(record.text)
                             .lineLimit(Self.textLineLimit)
@@ -161,16 +154,5 @@ struct RecentCapturesView: View {
         .buttonStyle(.plain)
         .foregroundStyle(.blue)
         .onHover { isHoveringShowAll = $0 }
-    }
-
-    // MARK: - Actions
-
-    private func copyRecord(_ record: CaptureRecord) {
-        let announcement = String(
-            localized: "Copied to Clipboard",
-            bundle: bundle,
-            comment: "Toast notification title when OCR text is copied to clipboard"
-        )
-        copyFeedback.copy(record, announcement: announcement)
     }
 }

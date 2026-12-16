@@ -21,8 +21,13 @@ final class CopyFeedback {
         self.clipboardService = clipboardService
     }
 
-    func copy(_ record: CaptureRecord, announcement: String) {
+    func copy(_ record: CaptureRecord, bundle: Bundle) {
         guard clipboardService.copy(record.text) else { return }
+        let announcement = String(
+            localized: "Copied to Clipboard",
+            bundle: bundle,
+            comment: "Toast notification title when OCR text is copied to clipboard"
+        )
         AccessibilityNotification.Announcement(announcement).post()
         copiedRecordID = record.persistentModelID
         resetTask?.cancel()

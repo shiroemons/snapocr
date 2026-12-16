@@ -189,6 +189,22 @@ struct HistoryServiceTests {
 
     // MARK: - Trimming
 
+    @Test func invalidNegativeLimitDoesNotDeleteHistory() throws {
+        let service = try makeService()
+        addRecords(2, to: service)
+        service.trimToLimit(-1)
+        #expect(service.recordCount() == 2)
+        #expect(service.recentRecords.map(\.text) == ["Record 1", "Record 0"])
+    }
+
+    @Test func zeroLimitClearsRecordsAndRecentItems() throws {
+        let service = try makeService()
+        addRecords(2, to: service)
+        service.trimToLimit(0)
+        #expect(service.recordCount() == 0)
+        #expect(service.recentRecords.isEmpty)
+    }
+
     @Test func trimToLimitKeepsNewestRecords() throws {
         let service = try makeService()
         addRecords(5, to: service)
