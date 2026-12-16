@@ -15,14 +15,20 @@ struct MenuBarPanelView: View {
 
     let permissionService: PermissionService
     let settingsService: SettingsService
-    let historyService: HistoryService
+    let historyService: HistoryService?
     let onCapture: () -> Void
     let onDismissMenu: () -> Void
     let onShowHistory: () -> Void
     let onCheckForUpdates: () -> Void
     let onQuit: () -> Void
+    var application: any MenuApplication = NSApplication.shared
 
     private var bundle: Bundle { settingsService.localizationBundle }
+
+    func openPermissions() {
+        onDismissMenu()
+        permissionService.openSystemSettings()
+    }
 
     private var divider: some View {
         Divider()
@@ -33,10 +39,7 @@ struct MenuBarPanelView: View {
     var body: some View {
         VStack(spacing: 0) {
             if !permissionService.isScreenCapturePermitted {
-                PermissionWarningBanner(settingsService: settingsService) {
-                    onDismissMenu()
-                    permissionService.openSystemSettings()
-                }
+                PermissionWarningBanner(settingsService: settingsService, onOpenSettings: openPermissions)
 
                 divider
             }
@@ -50,19 +53,21 @@ struct MenuBarPanelView: View {
 
             divider
 
-            RecentCapturesView(
-                settingsService: settingsService,
-                historyService: historyService,
-                onShowHistory: onShowHistory
-            )
-
-            divider
+            if let historyService {
+                RecentCapturesView(
+                    settingsService: settingsService,
+                    historyService: historyService,
+                    onShowHistory: onShowHistory
+                )
+                divider
+            }
 
             MenuBarFooterView(
                 settingsService: settingsService,
                 onDismissMenu: onDismissMenu,
                 onCheckForUpdates: onCheckForUpdates,
-                onQuit: onQuit
+                onQuit: onQuit,
+                application: application
             )
         }
         .frame(width: Self.panelWidth)
@@ -80,35 +85,18 @@ struct MenuBarPanelView: View {
 }
 
 #if DEBUG
-private func makePreviewContainer() -> ModelContainer {
-    do {
-        return try ModelContainer(
-            for: CaptureRecord.self,
-            configurations: .init(isStoredInMemoryOnly: true)
-        )
-    } catch {
-        fatalError("Preview ModelContainer failed: \(error)")
-    }
-}
-
 #Preview {
-    let historyService = HistoryService(
-        modelContainer: makePreviewContainer()
-    )
-    MenuBarPanelView(
-        permissionService: PermissionService(),
-        settingsService: SettingsService(),
-        historyService: historyService
-    ) {
-        // capture
-    } onDismissMenu: {
-        // dismiss menu
-    } onShowHistory: {
-        // history
-    } onCheckForUpdates: {
-        // check for updates
-    } onQuit: {
-        // quit
+    let history = Result { try HistoryService(configuration: ModelConfiguration(isStoredInMemoryOnly: true)) }
+    switch history {
+    case .success(let service):
+        MenuBarPanelView(
+            permissionService: PermissionService(),
+            settingsService: SettingsService(),
+            historyService: service,
+            onCapture: {}, onDismissMenu: {}, onShowHistory: {}, onCheckForUpdates: {}, onQuit: {}
+        )
+    case .failure(let error):
+        Text(verbatim: error.localizedDescription)
     }
 }
 #endif

@@ -1,12 +1,11 @@
 import Carbon.HIToolbox
-import Foundation
 @testable import SnapOCR
 import Testing
 
 @Suite("SettingsService Tests")
 @MainActor
 struct SettingsServiceTests {
-    private let testDefaults = TestUserDefaults()
+    private let testDefaults = TestUserDefaults.make()
 
     private func makeService() -> SettingsService {
         SettingsService(userDefaults: testDefaults)

@@ -3,7 +3,6 @@
 //  SnapOCR
 //
 
-import SwiftData
 import SwiftUI
 
 @MainActor
@@ -18,9 +17,30 @@ struct HistoryRowView: View {
 
     private var bundle: Bundle { settingsService.localizationBundle }
 
-    @State private var isExpanded = false
-    @State private var isTruncated = false
-    @State private var isHoveringDelete = false
+    @State private var isExpanded: Bool
+    @State private var isTruncated: Bool
+    @State private var isHoveringDelete: Bool
+
+    init(
+        record: CaptureRecord,
+        settingsService: SettingsService,
+        isCopied: Bool,
+        isEditing: Bool,
+        isSelected: Bool,
+        onCopy: @escaping () -> Void,
+        onDelete: @escaping () -> Void
+    ) {
+        self.record = record
+        self.settingsService = settingsService
+        self.isCopied = isCopied
+        self.isEditing = isEditing
+        self.isSelected = isSelected
+        self.onCopy = onCopy
+        self.onDelete = onDelete
+        isExpanded = false
+        isTruncated = false
+        isHoveringDelete = false
+    }
 
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
@@ -46,6 +66,7 @@ struct HistoryRowView: View {
                     )
                     .frame(width: 16)
                     .onTapGesture(perform: onCopy)
+                    .accessibilityAddTraits(.isButton)
                 }
 
                 VStack(alignment: .leading, spacing: 4) {
@@ -62,38 +83,21 @@ struct HistoryRowView: View {
                         )
                         .contentShape(Rectangle())
                         .onTapGesture(perform: onCopy)
+                        .accessibilityAddTraits(.isButton)
                         .background {
                             // 展開中は切り詰められないので判定を止め、閉じたときにボタンがちらつかないよう前回の結果を残す
                             if !isExpanded { truncationDetector }
                         }
 
                     if isTruncated || isExpanded {
-                        Button {
-                            isExpanded.toggle()
-                        } label: {
-                            Text(
-                                isExpanded
-                                    ? String(
-                                        localized: "Close",
-                                        bundle: bundle,
-                                        comment: "Button to collapse expanded history text"
-                                    )
-                                    : String(
-                                        localized: "Show all",
-                                        bundle: bundle,
-                                        comment: "Button to expand truncated history text"
-                                    )
-                            )
-                            .font(.caption)
-                            .foregroundStyle(.blue)
-                        }
-                        .buttonStyle(.plain)
+                        HistoryExpansionButton(isExpanded: $isExpanded, bundle: bundle)
                     }
 
                     RelativeTimeText(date: record.timestamp, locale: settingsService.locale)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .onTapGesture(perform: onCopy)
+                        .accessibilityAddTraits(.isButton)
                 }
                 .animation(.easeInOut(duration: 0.25), value: isExpanded)
             }
@@ -104,7 +108,7 @@ struct HistoryRowView: View {
                         .foregroundStyle(isHoveringDelete ? .red : .secondary)
                 }
                 .buttonStyle(.plain)
-                .onHover { isHoveringDelete = $0 }
+                .onHover(perform: $isHoveringDelete.setHover)
                 // 行の要素に統合されると、行を押す操作が削除になり、ヒントも行に漏れる。削除は行の操作として提供する
                 .accessibilityHidden(true)
             }
@@ -146,5 +150,27 @@ struct HistoryRowView: View {
             Color.clear
                 .onAppear { isTruncated = true }
         }
+    }
+}
+
+struct HistoryExpansionButton: View {
+    @Binding var isExpanded: Bool
+    let bundle: Bundle
+
+    var title: String {
+        isExpanded
+            ? String(localized: "Close", bundle: bundle, comment: "Button to collapse expanded history text")
+            : String(localized: "Show all", bundle: bundle, comment: "Button to expand truncated history text")
+    }
+
+    var body: some View {
+        Button(title, action: toggle)
+            .font(.caption)
+            .foregroundStyle(.blue)
+            .buttonStyle(.plain)
+    }
+
+    func toggle() {
+        isExpanded.toggle()
     }
 }

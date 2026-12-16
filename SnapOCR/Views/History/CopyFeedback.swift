@@ -3,8 +3,9 @@
 //  SnapOCR
 //
 
+import Accessibility
+import Foundation
 import SwiftData
-import SwiftUI
 
 /// 履歴の項目をコピーし、完了表示の状態を一定時間だけ保持する。
 @Observable
@@ -21,8 +22,17 @@ final class CopyFeedback {
         self.clipboardService = clipboardService
     }
 
-    func copy(_ record: CaptureRecord, announcement: String) {
-        guard clipboardService.copy(record.text) else { return }
+    func copyAction(for record: CaptureRecord, settings: SettingsService) -> () -> Void {
+        { self.copy(record, settings: settings) }
+    }
+
+    func copy(_ record: CaptureRecord, settings: SettingsService) {
+        guard clipboardService.copy(record.text, clearAfter: settings.clipboardLifetime) else { return }
+        let announcement = String(
+            localized: "Copied to Clipboard",
+            bundle: settings.localizationBundle,
+            comment: "Toast notification title when OCR text is copied to clipboard"
+        )
         AccessibilityNotification.Announcement(announcement).post()
         copiedRecordID = record.persistentModelID
         resetTask?.cancel()

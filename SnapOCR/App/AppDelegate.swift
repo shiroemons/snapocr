@@ -13,52 +13,76 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let logger = Logger(category: "AppDelegate")
     /// テストホストとして起動されたときは、権限の要求やホットキー登録など実環境に触れる処理を行わない。
-    private static let isRunningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    private let isTestHost: Bool
 
-    private var statusItem: NSStatusItem?
-    let permissionService = PermissionService()
-    let settingsService = SettingsService()
+    private(set) var statusItem: NSStatusItem?
+    let permissionService: PermissionService
+    private let hotkeyService: any HotkeyServiceProtocol
+    private let toast: ToastWindow
+    private let loadHistory: (ModelConfiguration) throws -> HistoryService
+    private let defaults: UserDefaults
+    private(set) lazy var settingsService = SettingsService(userDefaults: defaults)
     let loginItemService = LoginItemService()
     private(set) lazy var updateService = UpdateService()
-    private(set) lazy var historyService = HistoryService(modelContainer: makeModelContainer())
+    private(set) lazy var historyService = makeHistoryService()
     private var isHistoryPersistent = true
 
-    private func makeModelContainer() -> ModelContainer {
-        if !Self.isRunningTests {
+    override convenience init() {
+        self.init(
+            defaults: .standard,
+            permissionService: PermissionService(),
+            hotkeyService: HotkeyService(),
+            isTestHost: ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil,
+            loadHistory: HistoryService.init(configuration:)
+        )
+    }
+
+    init(
+        defaults: UserDefaults,
+        permissionService: PermissionService,
+        hotkeyService: any HotkeyServiceProtocol,
+        toast: ToastWindow = .shared,
+        isTestHost: Bool = false,
+        loadHistory: @escaping (ModelConfiguration) throws -> HistoryService
+    ) {
+        self.defaults = defaults
+        self.permissionService = permissionService
+        self.hotkeyService = hotkeyService
+        self.toast = toast
+        self.isTestHost = isTestHost
+        self.loadHistory = loadHistory
+        super.init()
+    }
+
+    private func makeHistoryService() -> HistoryService? {
+        if !isTestHost {
             do {
-                return try ModelContainer(for: CaptureRecord.self)
+                return try loadHistory(ModelConfiguration())
             } catch {
-                let description = error.localizedDescription
-                Self.logger.error("ModelContainer failed, falling back to in-memory: \(description, privacy: .public)")
+                Self.logger.error("History unavailable: \(error.localizedDescription, privacy: .private)")
                 isHistoryPersistent = false
             }
         }
         do {
-            let config = ModelConfiguration(isStoredInMemoryOnly: true)
-            return try ModelContainer(for: CaptureRecord.self, configurations: config)
+            return try loadHistory(ModelConfiguration(isStoredInMemoryOnly: true))
         } catch {
-            Self.logger.critical(
-                "In-memory ModelContainer creation failed: \(error.localizedDescription, privacy: .public)"
-            )
-            // This path is not reachable in practice: an in-memory store with no
-            // migration or file I/O cannot fail. If it somehow does, the process
-            // cannot run without a persistence layer, so we surface a clear message.
-            preconditionFailure("In-memory ModelContainer creation failed: \(error.localizedDescription)")
+            Self.logger.error("In-memory history unavailable: \(error.localizedDescription, privacy: .private)")
+            return nil
         }
     }
     private lazy var viewModel = AppViewModel(
         permissionService: permissionService,
+        hotkeyService: hotkeyService,
         settingsService: settingsService,
-        historyService: historyService
+        historyService: historyService,
+        notificationService: NotificationService(toast: toast)
     )
     private var observationTasks: [Task<Void, Never>] = []
-    private var panelItem: NSMenuItem?
-    private var hostingView: NSHostingView<MenuBarPanelView>?
-    private var onboardingWindow: OnboardingWindow?
-    private var historyWindow: HistoryWindow?
+    private(set) var onboardingWindow: OnboardingWindow?
+    private(set) var historyWindow: HistoryWindow?
 
-    func applicationDidFinishLaunching(_ notification: Notification) {
-        guard !Self.isRunningTests else { return }
+    func applicationDidFinishLaunching(_: Notification) {
+        guard !isTestHost else { return }
 
         setupMenuBar()
         viewModel.setup()
@@ -74,22 +98,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// システム設定で権限を変更して戻ってきたときに、表示を実際の状態へ合わせる。
-    func applicationDidBecomeActive(_ notification: Notification) {
-        guard !Self.isRunningTests else { return }
+    func applicationDidBecomeActive(_: Notification) {
+        guard !isTestHost else { return }
         permissionService.checkPermission()
         loginItemService.refresh()
     }
 
-    func applicationWillTerminate(_ notification: Notification) {
-        guard !Self.isRunningTests else { return }
+    func applicationWillTerminate(_: Notification) {
+        guard !isTestHost else { return }
         observationTasks.forEach { $0.cancel() }
         permissionService.stopMonitoring()
         viewModel.teardown()
+        if let statusItem {
+            NSStatusBar.system.removeStatusItem(statusItem)
+            self.statusItem = nil
+        }
     }
 
     private func reportHistoryStoreFailureIfNeeded() {
         guard !isHistoryPersistent else { return }
-        ToastWindow.showError(message: String(
+        guard historyService != nil else {
+            toast.showError(message: String(
+                localized: "History is unavailable. New captures will not be saved.",
+                bundle: settingsService.localizationBundle,
+                comment: "Error when neither persistent nor in-memory history can be opened"
+            ))
+            return
+        }
+        toast.showError(message: String(
             localized: "History could not be loaded. New captures will be lost when you quit.",
             bundle: settingsService.localizationBundle,
             comment: "Error message when the history store cannot be opened"
@@ -99,16 +135,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Onboarding Window
 
     func showOnboarding() {
-        if let existing = onboardingWindow, existing.isVisible {
+        if let existing = onboardingWindow {
             existing.bringToFront()
             return
         }
-        let window = OnboardingWindow(settingsService: settingsService)
+        let window = OnboardingWindow(settingsService: settingsService, permissionService: permissionService)
         window.onDismiss = { [weak self] in
             self?.onboardingWindow = nil
         }
-        window.present(permissionService: permissionService)
         onboardingWindow = window
+        window.bringToFront()
     }
 
     // MARK: - Menu Bar Setup
@@ -117,10 +153,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem = NSStatusBar.system.statusItem(
             withLength: NSStatusItem.squareLength
         )
+        statusItem?.menu = makeMenu()
+    }
 
+    func makeMenu(
+        application: any MenuApplication = NSApplication.shared,
+        updater: (any UpdateChecking)? = nil
+    ) -> NSMenu {
         let menu = NSMenu()
         menu.delegate = self
 
+        let checker = updater ?? updateService.updater
         let item = NSMenuItem()
         let panelView = MenuBarPanelView(
             permissionService: permissionService,
@@ -139,20 +182,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             },
             onCheckForUpdates: { [weak self] in
                 self?.closeMenu()
-                self?.updateService.checkForUpdates()
+                checker.checkIfAvailable()
             },
             onQuit: {
-                NSApp.terminate(nil)
-            }
+                application.terminate(nil)
+            },
+            application: application
         )
         let view = NSHostingView(rootView: panelView)
         fitPanelToContent(view)
         item.view = view
         menu.addItem(item)
 
-        panelItem = item
-        hostingView = view
-        statusItem?.menu = menu
+        return menu
     }
 
     private func closeMenu() {
@@ -166,39 +208,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - History Window
 
     func showHistoryWindow() {
+        if settingsService.locksHistory {
+            settingsService.authenticateHistory(presentHistory)
+        } else {
+            presentHistory()
+        }
+    }
+
+    private func presentHistory() {
+        guard let historyService else { return }
         if let existing = historyWindow {
             existing.bringToFront()
             return
         }
-        let window = HistoryWindow(settingsService: settingsService)
+        let window = HistoryWindow(settingsService: settingsService, historyService: historyService)
         window.onDismiss = { [weak self] in
             self?.historyWindow = nil
         }
-        window.present(historyService: historyService)
         historyWindow = window
+        window.bringToFront()
     }
 
     // MARK: - Status Item Icon
 
-    private func updateStatusItemIcon() {
-        guard let button = statusItem?.button else { return }
-
+    func makeStatusItemIcon(symbolName: String = "text.viewfinder") -> NSImage? {
         if permissionService.isScreenCapturePermitted {
-            button.image = NSImage(
-                systemSymbolName: "text.viewfinder",
+            return NSImage(
+                systemSymbolName: symbolName,
                 accessibilityDescription: String(
                     localized: "SnapOCR",
                     bundle: settingsService.localizationBundle,
                     comment: "Accessibility description for menu bar icon"
                 )
             )
-        } else {
-            button.image = makeWarningBadgedIcon()
         }
+        return makeWarningBadgedIcon(symbolName: symbolName)
     }
 
-    private func makeWarningBadgedIcon() -> NSImage? {
-        guard let size = NSImage(systemSymbolName: "text.viewfinder", accessibilityDescription: nil)?.size else {
+    private func makeWarningBadgedIcon(symbolName: String) -> NSImage? {
+        guard let size = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil)?.size else {
             return nil
         }
 
@@ -206,7 +254,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let composited = NSImage(size: size, flipped: false) { @Sendable rect in
             // テンプレート画像を非テンプレート画像へ描くと黒のままになり、暗いメニューバーで見えない
             let configuration = NSImage.SymbolConfiguration(paletteColors: [.labelColor])
-            NSImage(systemSymbolName: "text.viewfinder", accessibilityDescription: nil)?
+            NSImage(systemSymbolName: symbolName, accessibilityDescription: nil)?
                 .withSymbolConfiguration(configuration)?
                 .draw(in: rect)
 
@@ -238,6 +286,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let permission = permissionService
         observationTasks = [
             Task { [weak self] in
+                for await locked in Observations({ settings.locksHistory }) where locked {
+                    self?.historyWindow?.window.close()
+                }
+            },
+            Task { [weak self] in
                 for await mode in Observations({ settings.appearanceMode }) {
                     self?.applyAppearance(mode)
                 }
@@ -245,9 +298,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { [weak self] in
                 // アイコンの読み上げ文は言語に、形は権限の状態に依存する
                 for await _ in Observations({ (settings.appLanguage, permission.isScreenCapturePermitted) }) {
-                    self?.updateStatusItemIcon()
+                    self?.statusItem?.button?.image = self?.makeStatusItemIcon()
                 }
-            },
+            }
         ]
     }
 
@@ -266,7 +319,7 @@ extension AppDelegate: NSMenuDelegate {
     func menuWillOpen(_ menu: NSMenu) {
         permissionService.checkPermission()
 
-        if let hostingView, let panelItem {
+        if let panelItem = menu.items.first, let hostingView = panelItem.view {
             fitPanelToContent(hostingView)
             panelItem.view = hostingView
         }

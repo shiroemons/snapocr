@@ -5,20 +5,46 @@
 
 import SwiftUI
 
-private enum Constants {
-    static let totalSteps = 4
+@MainActor
+@Observable
+final class OnboardingFlow {
+    enum Step: Int, CaseIterable {
+        case welcome = 1, permission, hotkey, completion
+    }
+
+    private(set) var step = Step.welcome
+
+    func advance() {
+        switch step {
+        case .welcome: step = .permission
+        case .permission: step = .hotkey
+        case .hotkey: step = .completion
+        case .completion: break
+        }
+    }
+
+    func retreat() {
+        switch step {
+        case .permission: step = .welcome
+        case .hotkey: step = .permission
+        case .welcome, .completion: break
+        }
+    }
 }
 
 /// オンボーディングウィザードのコンテナ。ステップナビゲーションと各ステップ View を管理する。
 @MainActor
 struct OnboardingContainerView: View {
+    static let size = CGSize(width: 500, height: 500)
+
     let settingsService: SettingsService
     let permissionService: PermissionService
+    let flow: OnboardingFlow
     let onComplete: () -> Void
 
     private var bundle: Bundle { settingsService.localizationBundle }
 
-    @State private var currentStep = 1
+    private var totalSteps: Int { OnboardingFlow.Step.allCases.count }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -34,22 +60,24 @@ struct OnboardingContainerView: View {
                 .padding(.bottom, 24)
                 .padding(.top, 16)
         }
+        .frame(width: Self.size.width, height: Self.size.height)
+        .animation(.easeInOut(duration: 0.25), value: flow.step)
     }
 
     // MARK: - Step Indicator
 
     private var stepIndicator: some View {
         HStack(spacing: 8) {
-            ForEach(1...Constants.totalSteps, id: \.self) { step in
+            ForEach(1...totalSteps, id: \.self) { step in
                 Circle()
-                    .fill(step == currentStep ? Color.accentColor : Color.secondary.opacity(0.3))
+                    .fill(step == flow.step.rawValue ? Color.accentColor : Color.secondary.opacity(0.3))
                     .frame(width: 8, height: 8)
             }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
             String(
-                localized: "Step \(currentStep) of \(Constants.totalSteps)",
+                localized: "Step \(flow.step.rawValue) of \(totalSteps)",
                 bundle: bundle,
                 comment: "Accessibility label for the step progress indicator"
             )
@@ -60,69 +88,50 @@ struct OnboardingContainerView: View {
 
     @ViewBuilder
     private var stepContent: some View {
-        switch currentStep {
-        case 1:
+        switch flow.step {
+        case .welcome:
             WelcomeStepView(settingsService: settingsService)
-        case 2:
+        case .permission:
             PermissionStepView(
                 permissionService: permissionService,
                 settingsService: settingsService
             )
-        case 3:
+        case .hotkey:
             HotkeyStepView(settingsService: settingsService)
-        case 4:
+        case .completion:
             CompletionStepView(settingsService: settingsService)
-        default:
-            EmptyView()
         }
     }
 
     // MARK: - Navigation Buttons
 
-    @ViewBuilder
     private var navigationButtons: some View {
-        switch currentStep {
-        case 1:
-            HStack {
-                Spacer()
-                nextButton
+        HStack {
+            if flow.step == .permission || flow.step == .hotkey {
+                Button(
+                    String(localized: "Back", bundle: bundle, comment: "Return to the previous onboarding step"),
+                    action: flow.retreat
+                )
+                .buttonStyle(.bordered)
             }
-        case 2:
-            HStack {
-                backButton
-                Spacer()
-                if !permissionService.isScreenCapturePermitted {
-                    Button(
-                        String(localized: "Skip", bundle: bundle, comment: "Button to skip the current onboarding step")
-                    ) {
-                        advance()
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
-                }
-                nextButton
-                    .disabled(!permissionService.isScreenCapturePermitted)
+            Spacer()
+            if needsPermission {
+                Button(
+                    String(localized: "Skip", bundle: bundle, comment: "Button to skip the current onboarding step"),
+                    action: flow.advance
+                )
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
             }
-        case 3:
-            HStack {
-                backButton
-                Spacer()
-                nextButton
-            }
-        case 4:
-            HStack {
-                Spacer()
+            if flow.step == .completion {
                 Button(
                     String(
                         localized: "Get Started",
                         bundle: bundle,
                         comment: "Button to finish onboarding and start using the app"
-                    )
-                ) {
-                    // × で閉じた場合は未完了のまま次回起動時に再表示するので、完了はここでだけ記録する
-                    settingsService.hasCompletedOnboarding = true
-                    onComplete()
-                }
+                    ),
+                    action: finish
+                )
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
                 .keyboardShortcut(.defaultAction)
@@ -133,43 +142,27 @@ struct OnboardingContainerView: View {
                         comment: "Accessibility hint for the button that completes onboarding"
                     )
                 )
+            } else {
+                Button(
+                    String(localized: "Next", bundle: bundle, comment: "Button to advance to the next onboarding step"),
+                    action: flow.advance
+                )
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
+                .disabled(needsPermission)
             }
-        default:
-            EmptyView()
         }
     }
 
-    private var nextButton: some View {
-        Button(String(localized: "Next", bundle: bundle, comment: "Button to advance to the next onboarding step")) {
-            advance()
-        }
-        .buttonStyle(.borderedProminent)
-        .keyboardShortcut(.defaultAction)
+    var needsPermission: Bool {
+        flow.step == .permission && !permissionService.isScreenCapturePermitted
     }
 
-    private var backButton: some View {
-        Button(
-            String(localized: "Back", bundle: bundle, comment: "Button to go back to the previous onboarding step")
-        ) {
-            retreat()
-        }
-        .buttonStyle(.bordered)
-    }
-
-    // MARK: - Navigation Helpers
-
-    private func advance() {
-        guard currentStep < Constants.totalSteps else { return }
-        withAnimation(.easeInOut(duration: 0.25)) {
-            currentStep += 1
-        }
-    }
-
-    private func retreat() {
-        guard currentStep > 1 else { return }
-        withAnimation(.easeInOut(duration: 0.25)) {
-            currentStep -= 1
-        }
+    func finish() {
+        // 閉じるボタンでは次回も初期設定を表示するため、最後の「始める」でのみ完了を記録する。
+        guard flow.step == .completion else { return }
+        settingsService.hasCompletedOnboarding = true
+        onComplete()
     }
 }
 
@@ -177,10 +170,10 @@ struct OnboardingContainerView: View {
 #Preview {
     OnboardingContainerView(
         settingsService: SettingsService(),
-        permissionService: PermissionService()
+        permissionService: PermissionService(),
+        flow: OnboardingFlow()
     ) {
         print("Onboarding complete")
     }
-    .frame(width: 500, height: 500)
 }
 #endif

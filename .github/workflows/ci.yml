@@ -14,8 +14,8 @@ permissions:
   contents: read
 
 jobs:
-  build-and-test:
-    name: Build and Test
+  build-and-analyze:
+    name: Build and Analyze
     runs-on: xcode-27
     timeout-minutes: 30
     env:
@@ -24,6 +24,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Cache Xcode build artifacts
         uses: irgaly/xcode-cache@4141f139f00e335c6e1031fb93e667181f86146f # v1.9.2
@@ -33,20 +35,28 @@ jobs:
           swiftpm-cache-key: xcode-cache-sourcepackages-${{ hashFiles('**/Package.resolved') }}
           swiftpm-cache-restore-keys: xcode-cache-sourcepackages-
 
-      - name: Lint (SwiftLint)
+      - name: Lint
         run: |
-          brew install swiftlint
+          brew install swiftlint actionlint shellcheck
           swiftlint --strict
+          actionlint
+          shellcheck build.sh scripts/*.sh
 
       - name: Build (Debug)
         run: |
-          set -o pipefail && xcodebuild build \
+          set -o pipefail && xcodebuild clean build-for-testing \
             -scheme SnapOCR \
             -destination 'platform=macOS' \
             -configuration Debug \
+            -enableCodeCoverage YES \
+            SWIFT_TREAT_WARNINGS_AS_ERRORS=YES \
             CODE_SIGNING_ALLOWED=NO \
             -disableAutomaticPackageResolution \
+            | tee "$RUNNER_TEMP/compiler.log" \
             | xcbeautify --renderer github-actions
+
+      - name: Analyze Swift
+        run: bash scripts/analyze.sh "$RUNNER_TEMP/compiler.log"
 
       - name: Build (Release)
         run: |
@@ -54,27 +64,48 @@ jobs:
             -scheme SnapOCR \
             -destination 'platform=macOS' \
             -configuration Release \
+            SWIFT_TREAT_WARNINGS_AS_ERRORS=YES \
             CODE_SIGNING_ALLOWED=NO \
             -disableAutomaticPackageResolution \
             | xcbeautify --renderer github-actions
 
-      - name: Test
-        env:
-          RESULT_BUNDLE_PATH: ${{ runner.temp }}/TestResults
+  # macOS 27 の仮想 Mac には VisionKit のモデルが要求する Neural Engine がない。
+  build-and-test:
+    name: Build and Test
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build and test all suites
         run: |
           set -o pipefail && xcodebuild test \
             -scheme SnapOCR \
             -destination 'platform=macOS' \
+            -enableCodeCoverage YES \
             -parallel-testing-enabled YES \
+            SWIFT_TREAT_WARNINGS_AS_ERRORS=YES \
             CODE_SIGNING_ALLOWED=NO \
             -disableAutomaticPackageResolution \
-            -resultBundlePath "$RESULT_BUNDLE_PATH" \
+            -resultBundlePath "$RUNNER_TEMP/TestResults.xcresult" \
             | xcbeautify --renderer github-actions
+
+      - name: Require full app line coverage
+        run: |
+          xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/TestResults.xcresult"
+          xcrun xccov view --report --only-targets "$RUNNER_TEMP/TestResults.xcresult"
+          bash scripts/check-coverage.sh "$RUNNER_TEMP/TestResults.xcresult"
 
       - name: Upload test results
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-results
-          path: ${{ runner.temp }}/TestResults
+          path: ${{ runner.temp }}/TestResults.xcresult
           retention-days: 7

@@ -16,9 +16,7 @@ struct CaptureActionView: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            Button {
-                onCapture()
-            } label: {
+            Button(action: onCapture) {
                 HStack(spacing: 8) {
                     Image(systemName: "camera.viewfinder")
                         .font(.body)

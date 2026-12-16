@@ -17,7 +17,23 @@ struct UpdateSettingsView: View {
     @State private var allowsAutomaticUpdates = false
     @State private var lastUpdateCheckDate: Date?
 
+    init(settingsService: SettingsService, updater: SPUUpdater, lastUpdateCheckDate: Date? = nil) {
+        self.settingsService = settingsService
+        self.updater = updater
+        _lastUpdateCheckDate = State(initialValue: lastUpdateCheckDate)
+    }
+
     private var bundle: Bundle { settingsService.localizationBundle }
+
+    static func preference<Root: AnyObject, Value>(
+        _ updater: Root, _ key: ReferenceWritableKeyPath<Root, Value>
+    ) -> Binding<Value> {
+        Binding(get: { updater[keyPath: key] }, set: { updater[keyPath: key] = $0 })
+    }
+
+    static func canInstallAutomatically(checks: Bool, allowed: Bool) -> Bool {
+        checks && allowed
+    }
 
     var body: some View {
         Form {
@@ -32,10 +48,7 @@ struct UpdateSettingsView: View {
                         bundle: bundle,
                         comment: "Toggle label for automatic update checks"
                     ),
-                    isOn: Binding(
-                        get: { updater.automaticallyChecksForUpdates },
-                        set: { updater.automaticallyChecksForUpdates = $0 }
-                    )
+                    isOn: Self.preference(updater, \.automaticallyChecksForUpdates)
                 )
 
                 Picker(
@@ -44,10 +57,7 @@ struct UpdateSettingsView: View {
                         bundle: bundle,
                         comment: "Picker label for update check interval"
                     ),
-                    selection: Binding(
-                        get: { updater.updateCheckInterval },
-                        set: { updater.updateCheckInterval = $0 }
-                    )
+                    selection: Self.preference(updater, \.updateCheckInterval)
                 ) {
                     Text(String(localized: "Every hour", bundle: bundle, comment: "Update check interval option"))
                         .tag(TimeInterval(3600))
@@ -67,12 +77,11 @@ struct UpdateSettingsView: View {
                         bundle: bundle,
                         comment: "Toggle label for automatic update installation"
                     ),
-                    isOn: Binding(
-                        get: { updater.automaticallyDownloadsUpdates },
-                        set: { updater.automaticallyDownloadsUpdates = $0 }
-                    )
+                    isOn: Self.preference(updater, \.automaticallyDownloadsUpdates)
                 )
-                .disabled(!automaticallyChecksForUpdates || !allowsAutomaticUpdates)
+                .disabled(!Self.canInstallAutomatically(
+                    checks: automaticallyChecksForUpdates, allowed: allowsAutomaticUpdates
+                ))
             }
 
             Section {
@@ -82,9 +91,7 @@ struct UpdateSettingsView: View {
                         localized: "Check for Updates Now",
                         bundle: bundle,
                         comment: "Button to manually check for updates"
-                    )) {
-                        updater.checkForUpdates()
-                    }
+                    ), action: updater.checkIfAvailable)
                     .disabled(!canCheckForUpdates)
                 }
 

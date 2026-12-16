@@ -9,6 +9,25 @@ struct LoginItemServiceTests {
 
     // MARK: - Status
 
+    @Test func toggleReflectsApprovalOnlyAfterRefreshingSystemStatus() {
+        let appService = MockLoginItemRegistering(status: .notRegistered)
+        appService.statusAfterRegister = .requiresApproval
+        let opened = MockLoginItemRegistering.openCount
+        let service = LoginItemService(appService: appService)
+        service.isEnabled = true
+        #expect(service.requiresApproval)
+        #expect(!service.isEnabled)
+        #expect(MockLoginItemRegistering.openCount == opened)
+        service.openSystemSettings()
+        #expect(MockLoginItemRegistering.openCount == opened + 1)
+        appService.status = .enabled
+        service.refresh()
+        #expect(service.isEnabled)
+        service.isEnabled = false
+        #expect(!service.isEnabled)
+        #expect(appService.unregisterCallCount == 1)
+    }
+
     @Test func statusIsReadFromAppServiceAtInit() {
         let service = LoginItemService(appService: MockLoginItemRegistering(status: .enabled))
         #expect(service.status == .enabled)

@@ -1,7 +1,13 @@
-import CoreGraphics
-import Foundation
+import AppKit
+@preconcurrency import ScreenCaptureKit
 @testable import SnapOCR
 import Testing
+
+private enum OwnContent: CaptureContentSource {
+    static var current: SCShareableContent {
+        get async throws { try await SCShareableContent.currentProcess }
+    }
+}
 
 @Suite("CaptureService Tests")
 @MainActor
@@ -10,6 +16,98 @@ struct CaptureServiceTests {
 
     private let screen = CGSize(width: 1920, height: 1080)
 
+    @Test func cancelledCaptureStopsBeforeRequestingPermission() async {
+        let task = Task { @MainActor in
+            try await CaptureService().captureRegion(
+                CGRect(x: 0, y: 0, width: 10, height: 10), displayID: 0, screenSize: screen, scaleFactor: 1
+            )
+        }
+        task.cancel()
+        await #expect(throws: CancellationError.self) { try await task.value }
+    }
+}
+
+// 実際に ScreenCaptureKit を使う処理と、ウィンドウ操作・画像認識を同時に走らせない。
+extension WindowLifecycleTests {
+    @Test func disconnectedDisplayStopsBeforeCapture() async {
+        let service = CaptureService(source: OwnContent.self) { _, _ in
+            Issue.record("切断されたディスプレイの撮影を開始した")
+            throw CancellationError()
+        }
+        await #expect(throws: CaptureError.noDisplay) {
+            try await service.captureRegion(
+                CGRect(x: 0, y: 0, width: 10, height: 10), displayID: 0,
+                screenSize: CGSize(width: 100, height: 100), scaleFactor: 1
+            )
+        }
+    }
+
+    @Test func displayCaptureExcludesFloatingOverlayAndUsesSelectedPixels() async throws {
+        let screen = try #require(NSScreen.main)
+        let displayID = try #require(screen.cgDirectDisplayID)
+        let window = SelectionOverlayWindow(screen: screen)
+        defer { window.dismiss() }
+        window.orderFrontRegardless()
+        let overlayID = CGWindowID(window.windowNumber)
+        let content = try await OwnContent.current
+        #expect(content.windows.contains { $0.windowID == overlayID })
+        // ディスプレイ全体を対象とするフィルタは、画素を読み出す手前で検査する。
+        let service = CaptureService(source: OwnContent.self) { filter, geometry in
+            #expect(filter.includedDisplays.map(\.displayID) == [displayID])
+            #expect(!filter.includedWindows.contains { $0.windowID == overlayID })
+            #expect(geometry.sourceRect == CGRect(x: 10, y: 60, width: 40, height: 20))
+            #expect(geometry.pixelWidth == 80)
+            #expect(geometry.pixelHeight == 40)
+            throw CancellationError()
+        }
+        await #expect(throws: CancellationError.self) {
+            try await service.captureRegion(
+                CGRect(x: 10, y: 20, width: 40, height: 20), displayID: displayID,
+                screenSize: CGSize(width: 100, height: 100), scaleFactor: 2
+            )
+        }
+    }
+
+    @Test func recognizesOnlyTheTestWindowUsingScreenCaptureKit() async throws {
+        let frame = CGRect(x: 0, y: 0, width: 480, height: 130)
+        let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.hasShadow = false
+        window.backgroundColor = .white
+        window.ignoresMouseEvents = true
+        let label = NSTextField(labelWithString: "Hello World")
+        label.font = .systemFont(ofSize: 50)
+        label.textColor = .black
+        label.frame = CGRect(x: 60, y: 30, width: 360, height: 70)
+        window.contentView?.addSubview(label)
+        window.center()
+        window.orderFrontRegardless()
+        window.display()
+        // isVisible は描画が WindowServer に反映される前にも true になる。
+        await waitUntil("撮影用ウィンドウの表示") { window.occlusionState.contains(.visible) }
+
+        // テスト用ウィンドウだけを指定し、デスクトップや他のアプリはキャプチャしない。
+        let content = try await SCShareableContent.currentProcess
+        let source = try #require(content.windows.first { candidate in
+            candidate.windowID == CGWindowID(window.windowNumber)
+                && candidate.isOnScreen
+                && candidate.owningApplication?.processID == ProcessInfo.processInfo.processIdentifier
+        })
+        let geometry = try #require(CaptureService.geometry(
+            for: CGRect(origin: .zero, size: frame.size), screenSize: frame.size, scaleFactor: 2
+        ))
+        let image = try await CaptureService.captureImage(
+            filter: SCContentFilter(desktopIndependentWindow: source), geometry: geometry
+        )
+        #expect(image.width == geometry.pixelWidth)
+        #expect(image.height == geometry.pixelHeight)
+        let result = try await OCRService().recognizeText(from: image, languages: ["en"])
+        #expect(result.trimmingCharacters(in: .whitespacesAndNewlines) == "Hello World")
+    }
+}
+
+extension CaptureServiceTests {
     // MARK: - Scale Factor
 
     @Test func geometryAtScale1() {
@@ -135,16 +233,23 @@ struct CaptureServiceTests {
         // 画面の端に接しているだけで重なりがない範囲
         CGRect(x: 1920, y: 0, width: 100, height: 100),
         CGRect(x: 0, y: 0, width: 0, height: 100),
-        CGRect(x: 0, y: 0, width: 100, height: 0),
+        CGRect(x: 0, y: 0, width: 100, height: 0)
     ])
     func rectWithoutVisibleAreaHasNoGeometry(rect: CGRect) {
         #expect(CaptureService.geometry(for: rect, screenSize: screen, scaleFactor: 2.0) == nil)
     }
 
-    @Test(arguments: [CGFloat(0), -1])
+    @Test(arguments: [CGFloat(0), -1, .infinity, .nan, .greatestFiniteMagnitude])
     func invalidScaleFactorHasNoGeometry(scaleFactor: CGFloat) {
         let rect = CGRect(x: 0, y: 0, width: 100, height: 100)
         #expect(CaptureService.geometry(for: rect, screenSize: screen, scaleFactor: scaleFactor) == nil)
+    }
+
+    @Test func nonFiniteCoordinatesAreRejected() {
+        let invalid = CGRect(x: CGFloat.nan, y: 0, width: 1, height: 1)
+        #expect(CaptureService.geometry(for: invalid, screenSize: screen, scaleFactor: 1) == nil)
+        let infinite = CGSize(width: 100, height: CGFloat.infinity)
+        #expect(CaptureService.geometry(for: .infinite, screenSize: infinite, scaleFactor: 1) == nil)
     }
 
     // MARK: - Invalid Region Errors
@@ -155,7 +260,7 @@ struct CaptureServiceTests {
         (CGRect(x: 0, y: 0, width: 100, height: 0), CGFloat(2)),
         (CGRect(x: 0, y: 0, width: 100, height: 100), CGFloat(-1)),
         (CGRect(x: 0, y: 0, width: 100, height: 100), CGFloat(0)),
-        (CGRect(x: 5000, y: 5000, width: 100, height: 100), CGFloat(2)),
+        (CGRect(x: 5000, y: 5000, width: 100, height: 100), CGFloat(2))
     ])
     func invalidRegionThrows(rect: CGRect, scaleFactor: CGFloat) async {
         await #expect(throws: CaptureError.invalidRegion) {
@@ -172,8 +277,7 @@ struct CaptureServiceTests {
 
     @Test(arguments: [
         (CaptureError.noDisplay, "ディスプレイが見つかりません"),
-        (CaptureError.captureFailure, "画面キャプチャに失敗しました"),
-        (CaptureError.invalidRegion, "無効なキャプチャ領域です"),
+        (CaptureError.invalidRegion, "無効なキャプチャ領域です")
     ])
     func captureErrorIsTranslatedToJapanese(error: CaptureError, expected: String) throws {
         let bundle = try localizationBundle(for: "ja")
@@ -182,8 +286,7 @@ struct CaptureServiceTests {
 
     @Test(arguments: [
         (CaptureError.noDisplay, "No display found"),
-        (CaptureError.captureFailure, "Screen capture failed"),
-        (CaptureError.invalidRegion, "Invalid capture region"),
+        (CaptureError.invalidRegion, "Invalid capture region")
     ])
     func captureErrorIsShownInEnglish(error: CaptureError, expected: String) throws {
         let bundle = try localizationBundle(for: "en")

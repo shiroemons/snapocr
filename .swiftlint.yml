@@ -14,10 +14,93 @@ excluded:
   - Carthage
 
 # Rules
-disabled_rules:
-  - trailing_comma
+strict: true
 
 opt_in_rules:
+  - accessibility_label_for_image
+  - accessibility_trait_for_button
+  - anonymous_argument_in_multiline_closure
+  - balanced_xctest_lifecycle
+  - closure_end_indentation
+  - comma_inheritance
+  - convenience_type
+  - discouraged_assert
+  - discouraged_none_name
+  - discouraged_optional_boolean
+  - discouraged_optional_collection
+  - empty_xctest_method
+  - expiring_todo
+  - file_name_no_space
+  - final_test_case
+  - function_default_parameter_at_end
+  - ibinspectable_in_extension
+  - implicit_return
+  - indentation_width
+  - legacy_multiple
+  - legacy_objc_type
+  - legacy_uigraphics_function
+  - literal_expression_end_indentation
+  - local_doc_comment
+  - lower_acl_than_parent
+  - missing_docs
+  - multiline_arguments_brackets
+  - multiline_function_chains
+  - multiline_literal_brackets
+  - multiline_parameters
+  - multiline_parameters_brackets
+  - no_extension_access_modifier
+  - non_overridable_class_declaration
+  - nslocalizedstring_key
+  - nslocalizedstring_require_bundle
+  - override_in_extension
+  - pattern_matching_keywords
+  - period_spacing
+  - prefer_asset_symbols
+  - private_action
+  - private_outlet
+  - private_subject
+  - prohibited_interface_builder
+  - prohibited_super_call
+  - raw_value_for_camel_cased_codable_enum
+  - redundant_self
+  - self_binding
+  - shorthand_argument
+  - single_test_class
+  - strong_iboutlet
+  - superfluous_else
+  - test_case_accessibility
+  - unavailable_function
+  - variable_shadowing
+  - vertical_parameter_alignment_on_call
+  - xct_specific_matcher
+  - array_init
+  - contains_over_filter_is_empty
+  - contains_over_range_nil_comparison
+  - direct_return
+  - discarded_notification_center_observer
+  - identical_operands
+  - incompatible_concurrency_annotation
+  - joined_default_parameter
+  - prefer_key_path
+  - private_swiftui_state
+  - reduce_into
+  - redundant_final
+  - return_value_from_void_function
+  - shorthand_optional_binding
+  - sorted_first_last
+  - static_operator
+  - strict_fileprivate
+  - unhandled_throwing_task
+  - unneeded_escaping
+  - unneeded_throws_rethrows
+  - unowned_variable_capture
+  - unused_parameter
+  - weak_delegate
+  - fallthrough
+  - prefer_zero_over_explicit_init
+  - prefer_condition_list
+  - optional_enum_case_matching
+  - untyped_error_in_catch
   - sorted_imports
   - vertical_whitespace_closing_braces
   - vertical_whitespace_opening_braces
@@ -49,6 +132,9 @@ opt_in_rules:
   - yoda_condition
 
 analyzer_rules:
+  - capture_variable
+  - unused_declaration
+  - typesafe_array_init
   - unused_import
 
 # Rule configurations

@@ -3,8 +3,6 @@
 //  SnapOCR
 //
 
-import Foundation
-
 enum OCRLanguageGroup: String, CaseIterable, Identifiable, Sendable {
     case english
     case eastAsian
@@ -87,14 +85,8 @@ struct OCRLanguageDefinition: Identifiable, Sendable {
         // Vietnamese uses Latin script (Quốc ngữ)
         Self("vi", "Vietnamese", .southeastAsian, isLatinScript: true),
         Self("id", "Indonesian", .southeastAsian, isLatinScript: true),
-        Self("ms", "Malay", .southeastAsian, isLatinScript: true),
+        Self("ms", "Malay", .southeastAsian, isLatinScript: true)
     ]
 
-    private static let languagesByGroup: [OCRLanguageGroup: [Self]] = {
-        Dictionary(grouping: allLanguages, by: \.group)
-    }()
-
-    static func languages(for group: OCRLanguageGroup) -> [Self] {
-        languagesByGroup[group] ?? []
-    }
+    static let languagesByGroup = Dictionary(grouping: allLanguages, by: \.group)
 }

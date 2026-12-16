@@ -5,6 +5,7 @@
 
 import Carbon.HIToolbox
 import Foundation
+import LocalAuthentication
 import Observation
 
 enum AppearanceMode: String, CaseIterable, Identifiable {
@@ -33,6 +34,13 @@ enum AppLanguage: String, CaseIterable, Identifiable {
 
     var id: Self { self }
 
+    func resolvedCode(preferred: String?) -> String {
+        switch self {
+        case .system: preferred?.hasPrefix("ja") == true ? "ja" : "en"
+        case .japanese, .english: rawValue
+        }
+    }
+
     /// `.system` is localized; language names use their native form.
     func displayName(bundle: Bundle) -> String {
         switch self {
@@ -58,7 +66,9 @@ final class SettingsService {
         static let isCompletionSoundEnabled = "isCompletionSoundEnabled"
         static let completionSoundName = "completionSoundName"
         static let isToastEnabled = "isToastEnabled"
+        static let clearsClipboard = "clearsClipboard"
         static let isHistoryEnabled = "isHistoryEnabled"
+        static let locksHistory = "locksHistory"
         static let maxHistoryCount = "maxHistoryCount"
         static let appLanguage = "appLanguage"
     }
@@ -86,23 +96,15 @@ final class SettingsService {
     var locale: Locale { Locale(identifier: resolvedLanguageCode) }
 
     private var resolvedLanguageCode: String {
-        switch appLanguage {
-        case .system:
-            let preferred = Locale.preferredLanguages.first ?? "en"
-            return preferred.hasPrefix("ja") ? "ja" : "en"
-        case .japanese:
-            return "ja"
-        case .english:
-            return "en"
-        }
+        appLanguage.resolvedCode(preferred: Locale.preferredLanguages.first)
     }
 
-    private func resolveLocalizationBundle() -> Bundle {
-        if let path = Bundle.main.path(forResource: resolvedLanguageCode, ofType: "lproj"),
+    func resolveLocalizationBundle(in resources: Bundle = .main) -> Bundle {
+        if let path = resources.path(forResource: resolvedLanguageCode, ofType: "lproj"),
            let bundle = Bundle(path: path) {
             return bundle
         }
-        return Bundle.main
+        return resources
     }
 
     var hotkeyKeyCode: UInt32 = SettingsService.defaultHotkeyKeyCode {
@@ -163,7 +165,38 @@ final class SettingsService {
         didSet { defaults.set(isToastEnabled, forKey: Keys.isToastEnabled) }
     }
 
+    var clearsClipboard = false {
+        didSet { defaults.set(clearsClipboard, forKey: Keys.clearsClipboard) }
+    }
+
+    var clipboardLifetime: Duration? { clearsClipboard ? .seconds(60) : nil }
+
     // MARK: - History Settings
+
+    @ObservationIgnored var makeAuthenticationContext: () -> LAContext = LAContext.init
+    private var authenticationContext: LAContext?
+    var authenticating: Bool { authenticationContext != nil }
+    private(set) var locksHistory = false {
+        didSet { defaults.set(locksHistory, forKey: Keys.locksHistory) }
+    }
+
+    func changeHistoryLock(_ enabled: Bool) {
+        authenticateHistory { self.locksHistory = enabled }
+    }
+
+    func authenticateHistory(_ action: @escaping @MainActor () -> Void) {
+        guard !authenticating else { return }
+        let reason = String(localized: "Access OCR history", bundle: localizationBundle)
+        let context = makeAuthenticationContext()
+        authenticationContext = context
+        context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { success, _ in
+            Task { @MainActor in
+                self.authenticationContext?.invalidate()
+                self.authenticationContext = nil
+                if success { action() }
+            }
+        }
+    }
 
     var isHistoryEnabled: Bool = true {
         didSet { defaults.set(isHistoryEnabled, forKey: Keys.isHistoryEnabled) }
@@ -185,7 +218,6 @@ final class SettingsService {
         // 復元はメソッド経由の代入なので didSet が発火し、値の検証と再保存が走る。
         // 不正な保存値（範囲外の件数、空の言語リスト）の補正はこの発火に依存している。
         restoreAppearanceSettings()
-        localizationBundle = resolveLocalizationBundle()
         restoreHotkeySettings()
         restoreOCRLanguages()
         restoreFeatureSettings()
@@ -199,6 +231,8 @@ final class SettingsService {
         if let rawValue = defaults.string(forKey: Keys.appLanguage),
            let language = AppLanguage(rawValue: rawValue) {
             appLanguage = language
+        } else {
+            localizationBundle = resolveLocalizationBundle()
         }
     }
 
@@ -215,8 +249,8 @@ final class SettingsService {
 
     private func restoreOCRLanguages() {
         guard let languages = defaults.stringArray(forKey: Keys.ocrLanguages) else { return }
-        let knownCodes = Set(OCRLanguageDefinition.allLanguages.map(\.code))
-        ocrLanguages = languages.filter(knownCodes.contains)
+        var remainingCodes = Set(OCRLanguageDefinition.allLanguages.map(\.code))
+        ocrLanguages = languages.filter { remainingCodes.remove($0) != nil }
     }
 
     private func restoreFeatureSettings() {
@@ -226,7 +260,9 @@ final class SettingsService {
         restore(\.isCompletionSoundEnabled, forKey: Keys.isCompletionSoundEnabled)
         restore(\.completionSoundName, forKey: Keys.completionSoundName)
         restore(\.isToastEnabled, forKey: Keys.isToastEnabled)
+        restore(\.clearsClipboard, forKey: Keys.clearsClipboard)
         restore(\.isHistoryEnabled, forKey: Keys.isHistoryEnabled)
+        restore(\.locksHistory, forKey: Keys.locksHistory)
         restore(\.maxHistoryCount, forKey: Keys.maxHistoryCount)
     }
 

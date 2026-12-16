@@ -11,7 +11,7 @@ struct SettingsView: View {
     let permissionService: PermissionService
     let settingsService: SettingsService
     let loginItemService: LoginItemService
-    let historyService: HistoryService
+    let historyService: HistoryService?
     let onShowOnboarding: () -> Void
     let onShowHistory: () -> Void
     let updater: SPUUpdater
@@ -49,17 +49,18 @@ struct SettingsView: View {
                     )
                 }
 
-            HistorySettingsView(
-                settingsService: settingsService,
-                historyService: historyService,
-                onShowHistory: onShowHistory
-            )
+            if let historyService {
+                HistorySettingsView(
+                    preferences: HistoryPreferences(settingsService: settingsService, historyService: historyService),
+                    onShowHistory: onShowHistory
+                )
                 .tabItem {
                     Label(
                         String(localized: "History", bundle: bundle, comment: "History settings tab title"),
                         systemImage: "clock.arrow.circlepath"
                     )
                 }
+            }
 
             UpdateSettingsView(settingsService: settingsService, updater: updater)
                 .tabItem {

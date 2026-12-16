@@ -11,17 +11,15 @@ struct OCRSettingsView: View {
 
     private var bundle: Bundle { settingsService.localizationBundle }
 
-    private var warnings: [OCRLanguageWarning] {
-        OCRLanguageWarnings.warnings(for: settingsService.ocrLanguages)
-    }
-
     var body: some View {
+        let warnings = OCRLanguageWarnings.warnings(for: settingsService.ocrLanguages)
         VStack(spacing: 0) {
             VStack(spacing: 8) {
                 Label {
                     Text(String(
-                        // swiftlint:disable:next line_length
-                        localized: "Narrowing recognition languages improves accuracy. At least one language must be selected.",
+                        localized: """
+                        Narrowing recognition languages improves accuracy. At least one language must be selected.
+                        """,
                         bundle: bundle,
                         comment: "OCR settings recommendation"
                     ))
@@ -42,7 +40,7 @@ struct OCRSettingsView: View {
                                 comment: "OCR language warning message"
                             ))
                         } icon: {
-                            Image(systemName: warning.iconName)
+                            Image(systemName: "exclamationmark.triangle.fill")
                                 .foregroundStyle(.orange)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -56,23 +54,15 @@ struct OCRSettingsView: View {
 
             Form {
                 ForEach(OCRLanguageGroup.allCases) { group in
-                    Section(String(
-                        localized: String.LocalizationValue(group.displayNameKey),
-                        bundle: bundle,
-                        comment: "OCR language group header"
-                    )) {
-                        ForEach(OCRLanguageDefinition.languages(for: group)) { language in
-                            let languageName = String(
-                                localized: String.LocalizationValue(language.displayNameKey),
-                                bundle: bundle,
-                                comment: "OCR language option"
-                            )
-                            Toggle(
-                                languageName,
-                                isOn: languageBinding(for: language)
-                            )
-                            .disabled(settingsService.ocrLanguages == [language.code])
-                            .accessibilityHint(languageToggleHint(for: languageName))
+                    if let languages = OCRLanguageDefinition.languagesByGroup[group] {
+                        Section(String(
+                            localized: String.LocalizationValue(group.displayNameKey),
+                            bundle: bundle,
+                            comment: "OCR language group header"
+                        )) {
+                            ForEach(languages) { language in
+                                languageToggle(for: language)
+                            }
                         }
                     }
                 }
@@ -82,7 +72,18 @@ struct OCRSettingsView: View {
         .padding()
     }
 
-    private func languageBinding(for language: OCRLanguageDefinition) -> Binding<Bool> {
+    private func languageToggle(for language: OCRLanguageDefinition) -> some View {
+        let name = String(
+            localized: String.LocalizationValue(language.displayNameKey),
+            bundle: bundle,
+            comment: "OCR language option"
+        )
+        return Toggle(name, isOn: languageBinding(for: language))
+            .disabled(settingsService.ocrLanguages == [language.code])
+            .accessibilityHint(languageToggleHint(for: name))
+    }
+
+    func languageBinding(for language: OCRLanguageDefinition) -> Binding<Bool> {
         Binding(
             get: { settingsService.ocrLanguages.contains(language.code) },
             set: { isOn in

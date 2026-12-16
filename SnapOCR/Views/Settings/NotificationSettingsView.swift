@@ -3,7 +3,6 @@
 //  SnapOCR
 //
 
-import AppKit
 import SwiftUI
 
 /// 通知設定タブ。通知センター・完了音・トーストの各通知方法を切り替える。
@@ -11,13 +10,20 @@ import SwiftUI
 struct NotificationSettingsView: View {
     @Bindable var settingsService: SettingsService
 
-    @State private var isAuthorizationDenied = false
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var isAuthorizationDenied: Bool
+
+    init(settingsService: SettingsService, isAuthorizationDenied: Bool = false) {
+        self.settingsService = settingsService
+        _isAuthorizationDenied = State(initialValue: isAuthorizationDenied)
+    }
 
     private var bundle: Bundle { settingsService.localizationBundle }
-    private let availableSounds = [
+    static let settingsURL = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")
+    static let availableSounds = [
         "Basso", "Blow", "Bottle", "Frog", "Funk",
         "Glass", "Hero", "Morse", "Ping", "Pop",
-        "Purr", "Sosumi", "Submarine", "Tink",
+        "Purr", "Sosumi", "Submarine", "Tink"
     ]
 
     var body: some View {
@@ -28,16 +34,9 @@ struct NotificationSettingsView: View {
         }
         .formStyle(.grouped)
         .padding()
-        .task {
-            await refreshAuthorizationStatus()
+        .task(id: scenePhase) {
+            isAuthorizationDenied = await NotificationService.isAuthorizationDenied()
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            Task { await refreshAuthorizationStatus() }
-        }
-    }
-
-    private func refreshAuthorizationStatus() async {
-        isAuthorizationDenied = await NotificationService.isAuthorizationDenied()
     }
 
     // MARK: - Notification Center
@@ -58,8 +57,9 @@ struct NotificationSettingsView: View {
             )
             Text(
                 String(
-                    // swiftlint:disable:next line_length
-                    localized: "Show a macOS notification when text is copied. By default, it shows only the character count.",
+                    localized: """
+                    Show a macOS notification when text is copied. By default, it shows only the character count.
+                    """,
                     bundle: bundle,
                     comment: "Notification center description"
                 )
@@ -82,8 +82,10 @@ struct NotificationSettingsView: View {
             .disabled(!settingsService.isNotificationCenterEnabled)
             Text(
                 String(
-                    // swiftlint:disable:next line_length
-                    localized: "Includes the beginning of the recognized text in the notification. It can be seen during screen sharing and in the notification history.",
+                    localized: """
+                    Includes the beginning of the recognized text in the notification. \
+                    It can be seen during screen sharing and in the notification history.
+                    """,
                     bundle: bundle,
                     comment: "Description of the notification preview toggle"
                 )
@@ -104,20 +106,22 @@ struct NotificationSettingsView: View {
                 comment: "Shown when the OS denies notifications for the app"
             ))
             Spacer()
-            Button(String(
-                localized: "Open System Settings",
-                bundle: bundle,
-                comment: "Button to open the notification page in System Settings"
-            )) {
-                openNotificationSettings()
+            if let url = Self.settingsURL {
+                Link(
+                    String(
+                        localized: "Open System Settings",
+                        bundle: bundle,
+                        comment: "Button to open the notification page in System Settings"
+                    ),
+                    destination: url
+                )
+                .buttonStyle(.bordered)
             }
         }
     }
 
-    private func openNotificationSettings() {
-        let settingsURLString = "x-apple.systempreferences:com.apple.Notifications-Settings.extension"
-        guard let url = URL(string: settingsURLString) else { return }
-        NSWorkspace.shared.open(url)
+    func previewSound() {
+        NotificationService.playSound(named: settingsService.completionSoundName)
     }
 
     // MARK: - Sound
@@ -134,7 +138,7 @@ struct NotificationSettingsView: View {
                     String(localized: "Sound", bundle: bundle, comment: "Sound picker label"),
                     selection: $settingsService.completionSoundName
                 ) {
-                    ForEach(availableSounds, id: \.self) { sound in
+                    ForEach(Self.availableSounds, id: \.self) { sound in
                         Text(sound).tag(sound)
                     }
                 }
@@ -147,10 +151,9 @@ struct NotificationSettingsView: View {
                 HStack {
                     Spacer()
                     Button(
-                        String(localized: "Test Sound", bundle: bundle, comment: "Button to test the selected sound")
-                    ) {
-                        NotificationService.playSound(named: settingsService.completionSoundName)
-                    }
+                        String(localized: "Test Sound", bundle: bundle, comment: "Button to test the selected sound"),
+                        action: previewSound
+                    )
                     .accessibilityHint(String(
                         localized: "Preview the selected completion sound",
                         bundle: bundle,

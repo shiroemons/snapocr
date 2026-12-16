@@ -12,7 +12,7 @@ private let command = UInt32(cmdKey)
 @Suite("SettingsService Persistence Tests")
 @MainActor
 struct SettingsServicePersistenceTests {
-    private let defaults = TestUserDefaults()
+    private let defaults = TestUserDefaults.make()
 
     private func makeService() -> SettingsService {
         SettingsService(userDefaults: defaults)
@@ -76,7 +76,7 @@ struct SettingsServicePersistenceTests {
     @Test(arguments: [
         (UInt32(kVK_ANSI_K), control | command),
         (UInt32(kVK_ANSI_A), command | shift),
-        (UInt32(kVK_F13), UInt32(0)),
+        (UInt32(kVK_F13), UInt32(0))
     ])
     func validStoredHotkeyIsRestored(keyCode: UInt32, modifiers: UInt32) {
         defaults.set(Int(keyCode), forKey: "hotkeyKeyCode")
@@ -122,9 +122,10 @@ struct SettingsServicePersistenceTests {
         #expect(makeService().ocrLanguages == OCRLanguageDefinition.defaultLanguageCodes)
     }
 
-    @Test func unknownStoredLanguageCodesAreRemoved() {
-        defaults.set(["xx", "en", "zh-Hans", "yy"], forKey: "ocrLanguages")
+    @Test func storedLanguageCodesKeepFirstOccurrenceOfKnownLanguages() {
+        defaults.set(["xx", "en", "zh-Hans", "en", "yy"], forKey: "ocrLanguages")
         #expect(makeService().ocrLanguages == ["en", "zh-Hans"])
+        #expect(defaults.stringArray(forKey: "ocrLanguages") == ["en", "zh-Hans"])
     }
 
     // MARK: - Restoring Other Settings

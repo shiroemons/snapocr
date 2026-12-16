@@ -100,42 +100,47 @@ final class SelectionOverlayWindow: NSWindow {
 // MARK: - Async Region Selection
 
 extension SelectionOverlayWindow {
+    static func screen(at point: NSPoint, screens: [NSScreen], main: NSScreen?) -> NSScreen? {
+        // AppKit の画面上端は maxY を含む。
+        screens.first { NSMouseInRect(point, $0.frame, false) } ?? main ?? screens.first
+    }
+
     @MainActor
-    static func selectRegion() async -> SelectionResult? {
-        let mouseLocation = NSEvent.mouseLocation
-        // CGRect.contains は上端の maxY を含まないが、AppKit のマウス座標は画面の上端で maxY になる
-        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(mouseLocation, $0.frame, false) })
-            ?? NSScreen.main
-            ?? NSScreen.screens.first
-        else { return nil }
-
-        guard let screenNumber = screen.deviceDescription[
-            NSDeviceDescriptionKey("NSScreenNumber")
-        ] as? CGDirectDisplayID else {
-            return nil
+    static func selectRegion(
+        present: @MainActor (SelectionOverlayWindow) -> Void = { $0.show() },
+        currentScreen: () -> NSScreen? = {
+            screen(at: NSEvent.mouseLocation, screens: NSScreen.screens, main: NSScreen.main)
         }
+    ) async -> SelectionResult? {
+        guard !Task.isCancelled,
+              let screen = currentScreen(),
+              let screenNumber = screen.cgDirectDisplayID else { return nil }
 
-        return await withCheckedContinuation { continuation in
-            let window = SelectionOverlayWindow(screen: screen)
-
-            // このウィンドウを保持するのは下のコールバックだけなので、選択が終わるまで生存させるために強参照でキャプチャする。
-            // 循環参照は dismiss() がコールバックを nil にして解く
-            window.overlayView.onSelectionCompleted = { rect in
-                window.dismiss()
-                continuation.resume(returning: SelectionResult(
-                    rect: rect,
-                    displayID: screenNumber,
-                    screenSize: screen.frame.size,
-                    scaleFactor: screen.backingScaleFactor
-                ))
+        let window = SelectionOverlayWindow(screen: screen)
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                window.overlayView.onSelectionCompleted = { rect in
+                    window.dismiss()
+                    continuation.resume(returning: SelectionResult(
+                        rect: rect,
+                        displayID: screenNumber,
+                        screenSize: screen.frame.size,
+                        scaleFactor: screen.backingScaleFactor
+                    ))
+                }
+                window.overlayView.onSelectionCancelled = {
+                    window.dismiss()
+                    continuation.resume(returning: nil)
+                }
+                if Task.isCancelled {
+                    window.overlayView.onSelectionCancelled?()
+                } else {
+                    present(window)
+                }
             }
-
-            window.overlayView.onSelectionCancelled = {
-                window.dismiss()
-                continuation.resume(returning: nil)
-            }
-
-            window.show()
+        } onCancel: {
+            // マウス操作との競合時も、先に dismiss した側だけが継続を再開する。
+            Task { @MainActor in window.overlayView.onSelectionCancelled?() }
         }
     }
 }

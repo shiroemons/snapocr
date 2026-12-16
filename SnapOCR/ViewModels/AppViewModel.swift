@@ -157,7 +157,7 @@ final class AppViewModel {
             isCapturing = false
         }
 
-        guard checkScreenCapturePermission() else { return }
+        guard !Task.isCancelled, checkScreenCapturePermission() else { return }
 
         do {
             Self.logger.info("Starting region selection")
@@ -166,19 +166,19 @@ final class AppViewModel {
                 return
             }
 
+            try Task.checkCancellation()
             let image = try await captureService.captureRegion(
                 selection.rect,
                 displayID: selection.displayID,
                 screenSize: selection.screenSize,
                 scaleFactor: selection.scaleFactor
             )
-            Self.logger.info("Screen capture completed")
-
-            let text = try await ocrService.recognizeText(from: image, languages: settingsService.ocrLanguages)
-            Self.logger.info("OCR completed: \(text.count) characters recognized")
+            try Task.checkCancellation()
+            let languages = settingsService.ocrLanguages
+            let text = try await ocrService.recognizeText(from: image, languages: languages)
             try Task.checkCancellation()
 
-            guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            guard text.contains(where: { !$0.isWhitespace }) else {
                 Self.logger.warning("OCR result is empty")
                 reportFailure(String(
                     localized: "No text was recognized.",
@@ -188,11 +188,11 @@ final class AppViewModel {
                 return
             }
 
-            handleRecognizedText(text)
-        } catch is CancellationError {
+            handleRecognizedText(text, languages: languages)
+        } catch where Task.isCancelled || error is CancellationError {
             Self.logger.info("Capture cancelled")
         } catch {
-            Self.logger.error("Capture failed: \(error.localizedDescription, privacy: .public)")
+            Self.logger.error("Capture failed: \(error.localizedDescription)")
             if let captureError = error as? CaptureError {
                 reportFailure(captureError.localizedDescription(bundle: bundle))
             } else {
@@ -217,8 +217,8 @@ final class AppViewModel {
         return true
     }
 
-    private func handleRecognizedText(_ text: String) {
-        if clipboardService.copy(text) {
+    private func handleRecognizedText(_ text: String, languages: [String]) {
+        if clipboardService.copy(text, clearAfter: settingsService.clipboardLifetime) {
             Self.logger.info("Text copied to clipboard successfully")
             notificationService.notifySuccess(text: text, settings: settingsService)
         } else {
@@ -233,7 +233,7 @@ final class AppViewModel {
         if settingsService.isHistoryEnabled {
             historyService?.addRecord(
                 text: text,
-                languages: settingsService.ocrLanguages,
+                languages: languages,
                 maxCount: settingsService.maxHistoryCount
             )
         }

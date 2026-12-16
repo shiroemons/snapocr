@@ -7,6 +7,22 @@ import os
 @preconcurrency import Sparkle
 
 @MainActor
+protocol UpdateChecking: AnyObject {
+    var canCheckForUpdates: Bool { get }
+    func checkForUpdates()
+}
+
+extension SPUUpdater: UpdateChecking {}
+
+extension UpdateChecking {
+    func checkIfAvailable() {
+        // メニューの表示中に別の更新セッションが始まることがある。
+        guard canCheckForUpdates else { return }
+        checkForUpdates()
+    }
+}
+
+@MainActor
 final class UpdateService {
     private static let logger = Logger(category: "UpdateService")
 
@@ -30,9 +46,5 @@ final class UpdateService {
         updaterController.startUpdater()
         Self.logger.info("Sparkle updater started")
         #endif
-    }
-
-    func checkForUpdates() {
-        updaterController.checkForUpdates(nil)
     }
 }

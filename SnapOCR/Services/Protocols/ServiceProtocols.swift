@@ -19,7 +19,7 @@ protocol CaptureServiceProtocol {
 }
 
 protocol ClipboardServiceProtocol {
-    func copy(_ text: String) -> Bool
+    func copy(_ text: String, clearAfter lifetime: Duration?) -> Bool
 }
 
 protocol NotificationServiceProtocol {

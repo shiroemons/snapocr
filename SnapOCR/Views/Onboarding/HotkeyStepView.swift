@@ -18,8 +18,10 @@ struct HotkeyStepView: View {
                 systemImage: "keyboard",
                 title: String(localized: "Set Your Capture Hotkey", bundle: bundle, comment: "Hotkey step title"),
                 description: String(
-                    // swiftlint:disable:next line_length
-                    localized: "A global hotkey lets you start a capture from anywhere, even when SnapOCR is in the background. The default shortcut is ⌃⇧O.",
+                    localized: """
+                    A global hotkey lets you start a capture from anywhere, even when SnapOCR is in the background. \
+                    The default shortcut is ⌃⇧O.
+                    """,
                     bundle: bundle,
                     comment: "Hotkey step description explaining the hotkey feature and default shortcut"
                 )
@@ -49,8 +51,9 @@ struct HotkeyStepView: View {
 
             Text(
                 String(
-                    // swiftlint:disable:next line_length
-                    localized: "Click the shortcut field and press a new key combination to change it. Press Escape to cancel.",
+                    localized: """
+                    Click the shortcut field and press a new key combination to change it. Press Escape to cancel.
+                    """,
                     bundle: bundle,
                     comment: "Hint text explaining how to record a new hotkey"
                 )

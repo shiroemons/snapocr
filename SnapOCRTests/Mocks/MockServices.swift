@@ -1,5 +1,4 @@
 import CoreGraphics
-import Foundation
 import ServiceManagement
 @testable import SnapOCR
 
@@ -9,14 +8,16 @@ import ServiceManagement
 final class MockOCRService: OCRServiceProtocol {
     var recognizeTextResult = "Mocked OCR text"
     var recognizeTextError: (any Error)?
+    var onRecognize: (() -> Void)?
     private(set) var recognizeTextCallCount = 0
     private(set) var lastRecognizeImage: CGImage?
-    private(set) var lastRecognizeLanguages: [String]?
+    private(set) var lastRecognizeLanguages: [String] = []
 
-    func recognizeText(from image: CGImage, languages: [String]) async throws -> String {
+    func recognizeText(from image: CGImage, languages: [String]) throws -> String {
         recognizeTextCallCount += 1
         lastRecognizeImage = image
         lastRecognizeLanguages = languages
+        onRecognize?()
         if let recognizeTextError { throw recognizeTextError }
         return recognizeTextResult
     }
@@ -43,7 +44,7 @@ final class MockCaptureService: CaptureServiceProtocol {
         displayID: CGDirectDisplayID,
         screenSize: CGSize,
         scaleFactor: CGFloat
-    ) async throws -> CGImage {
+    ) throws -> CGImage {
         captureRegionCallCount += 1
         lastArguments = Arguments(rect: rect, displayID: displayID, screenSize: screenSize, scaleFactor: scaleFactor)
         if let captureRegionError { throw captureRegionError }
@@ -71,7 +72,10 @@ final class MockClipboardService: ClipboardServiceProtocol {
     private(set) var copyCallCount = 0
     private(set) var lastCopiedText: String?
 
-    func copy(_ text: String) -> Bool {
+    private(set) var lastLifetime: Duration?
+
+    func copy(_ text: String, clearAfter lifetime: Duration?) -> Bool {
+        lastLifetime = lifetime
         copyCallCount += 1
         // 本番の ClipboardService と同じく、空文字はコピーしない
         guard !text.isEmpty else { return false }
@@ -88,7 +92,7 @@ final class MockNotificationService: NotificationServiceProtocol {
     private(set) var lastNotifiedText: String?
     private(set) var failureMessages: [String] = []
 
-    func notifySuccess(text: String, settings: SettingsService) {
+    func notifySuccess(text: String, settings _: SettingsService) {
         notifySuccessCallCount += 1
         lastNotifiedText = text
     }
@@ -173,6 +177,12 @@ final class MockHotkeyService: HotkeyServiceProtocol {
 
 @MainActor
 final class MockLoginItemRegistering: LoginItemRegistering {
+    private(set) static var openCount = 0
+
+    static func openSystemSettingsLoginItems() {
+        openCount += 1
+    }
+
     var status: SMAppService.Status
     /// 登録に成功した後の状態。ユーザーの許可待ちを再現するときに `.requiresApproval` を入れる。
     var statusAfterRegister = SMAppService.Status.enabled

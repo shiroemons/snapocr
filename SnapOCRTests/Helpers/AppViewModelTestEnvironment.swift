@@ -11,7 +11,7 @@ struct AppViewModelTestEnvironment {
         scaleFactor: 2.0
     )
 
-    let testDefaults = TestUserDefaults()
+    let testDefaults = TestUserDefaults.make()
     let settings: SettingsService
     let permission = MockPermissionService()
     let hotkey = MockHotkeyService()

@@ -19,9 +19,17 @@ struct RecentCapturesView: View {
 
     private var bundle: Bundle { settingsService.localizationBundle }
 
-    @State private var copyFeedback = CopyFeedback()
+    @State private var copyFeedback: CopyFeedback
     @State private var hoveredRecordID: PersistentIdentifier?
-    @State private var isHoveringShowAll = false
+    @State private var isHoveringShowAll: Bool
+
+    init(settingsService: SettingsService, historyService: HistoryService, onShowHistory: @escaping () -> Void) {
+        self.settingsService = settingsService
+        self.historyService = historyService
+        self.onShowHistory = onShowHistory
+        copyFeedback = CopyFeedback()
+        isHoveringShowAll = false
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -33,7 +41,9 @@ struct RecentCapturesView: View {
 
             // オフにしたのに消えていないと誤解されないよう、保存済みの履歴も出さない
             if settingsService.isHistoryEnabled {
-                if historyService.recentRecords.isEmpty {
+                if settingsService.locksHistory {
+                    placeholder(String(localized: "History is locked", bundle: bundle))
+                } else if historyService.recentRecords.isEmpty {
                     emptyState
                 } else {
                     recentList
@@ -86,23 +96,14 @@ struct RecentCapturesView: View {
     private var recentList: some View {
         VStack(spacing: 0) {
             ForEach(historyService.recentRecords) { record in
-                Button {
-                    copyRecord(record)
-                } label: {
+                Button(action: copyFeedback.copyAction(for: record, settings: settingsService)) {
+                    let isCopied = copyFeedback.copiedRecordID == record.persistentModelID
                     HStack(spacing: 8) {
-                        Image(
-                            systemName: copyFeedback.copiedRecordID == record.persistentModelID
-                                ? "checkmark.circle.fill"
-                                : "doc.on.clipboard"
-                        )
-                        .foregroundStyle(
-                            copyFeedback.copiedRecordID == record.persistentModelID
-                                ? .green
-                                : .secondary
-                        )
-                        .frame(width: 14)
-                        .font(.caption)
-                        .accessibilityHidden(true)
+                        Image(systemName: isCopied ? "checkmark.circle.fill" : "doc.on.clipboard")
+                            .foregroundStyle(isCopied ? .green : .secondary)
+                            .frame(width: 14)
+                            .font(.caption)
+                            .accessibilityHidden(true)
 
                         Text(record.text)
                             .lineLimit(Self.textLineLimit)
@@ -130,9 +131,7 @@ struct RecentCapturesView: View {
                         comment: "Accessibility hint for recent capture item button"
                     )
                 )
-                .onHover { hovering in
-                    hoveredRecordID = hovering ? record.persistentModelID : nil
-                }
+                .onHover(perform: $hoveredRecordID.hoverAction(for: record.persistentModelID))
                 .background(
                     hoveredRecordID == record.persistentModelID
                         ? Self.hoverBackgroundColor
@@ -147,9 +146,7 @@ struct RecentCapturesView: View {
     // MARK: - Show All
 
     private var showAllButton: some View {
-        Button {
-            onShowHistory()
-        } label: {
+        Button(action: onShowHistory) {
             Text(
                 String(localized: "Show All History...", bundle: bundle, comment: "Button to open full history window")
             )
@@ -160,17 +157,6 @@ struct RecentCapturesView: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(.blue)
-        .onHover { isHoveringShowAll = $0 }
-    }
-
-    // MARK: - Actions
-
-    private func copyRecord(_ record: CaptureRecord) {
-        let announcement = String(
-            localized: "Copied to Clipboard",
-            bundle: bundle,
-            comment: "Toast notification title when OCR text is copied to clipboard"
-        )
-        copyFeedback.copy(record, announcement: announcement)
+        .onHover(perform: $isHoveringShowAll.setHover)
     }
 }

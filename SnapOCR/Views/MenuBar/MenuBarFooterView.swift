@@ -6,12 +6,21 @@
 import SwiftUI
 
 @MainActor
+protocol MenuApplication: AnyObject {
+    func terminate(_ sender: Any?)
+    func orderFrontStandardAboutPanel(options: [NSApplication.AboutPanelOptionKey: Any])
+}
+
+extension NSApplication: MenuApplication {}
+
+@MainActor
 struct MenuBarFooterView: View {
     @Environment(\.openSettings) private var openSettings
     let settingsService: SettingsService
     let onDismissMenu: () -> Void
     let onCheckForUpdates: () -> Void
     let onQuit: () -> Void
+    let application: any MenuApplication
 
     private var bundle: Bundle { settingsService.localizationBundle }
 
@@ -21,24 +30,34 @@ struct MenuBarFooterView: View {
 
     @State private var hoveredButton: FooterButton?
 
-    // Version strings are technical identifiers and are intentionally not localized.
-    private static let versionString: String = {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–"
+    private static let versionString = versionLabel(in: .main)
+
+    static func versionLabel(in bundle: Bundle) -> String {
+        let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–"
         return "v\(version)"
-    }()
+    }
+
+    func windowAction(_ open: @escaping () -> Void) -> () -> Void {
+        {
+            onDismissMenu()
+            // LSUIElement のアプリは自動では前面に出ないため、ウィンドウを開く前に有効化する。
+            NSApp.activate()
+            open()
+        }
+    }
+
+    func showAbout() {
+        application.orderFrontStandardAboutPanel(options: [.version: ""])
+    }
 
     var body: some View {
         HStack(spacing: 12) {
             footerButton(
                 .settings,
                 systemImage: "gear",
-                label: String(localized: "Settings", bundle: bundle, comment: "Settings button in footer")
-            ) {
-                onDismissMenu()
-                // LSUIElement のアプリは自動では前面に出ないので、先に有効化しないと設定が背面に開く
-                NSApp.activate()
-                openSettings()
-            }
+                label: String(localized: "Settings", bundle: bundle, comment: "Settings button in footer"),
+                action: windowAction(openSettings.callAsFunction)
+            )
 
             // メニューは onCheckForUpdates の呼び出し先で閉じる
             footerButton(
@@ -64,12 +83,9 @@ struct MenuBarFooterView: View {
             footerButton(
                 .about,
                 systemImage: "info.circle",
-                label: String(localized: "About SnapOCR", bundle: bundle, comment: "About button in footer")
-            ) {
-                onDismissMenu()
-                NSApp.activate()
-                NSApp.orderFrontStandardAboutPanel(options: [.version: ""])
-            }
+                label: String(localized: "About SnapOCR", bundle: bundle, comment: "About button in footer"),
+                action: windowAction(showAbout)
+            )
 
             footerButton(
                 .quit,
@@ -95,7 +111,7 @@ struct MenuBarFooterView: View {
                 .foregroundStyle(hoveredButton == id ? .primary : .secondary)
         }
         .buttonStyle(.plain)
-        .onHover { hoveredButton = $0 ? id : nil }
+        .onHover(perform: $hoveredButton.hoverAction(for: id))
         .help(label)
         .accessibilityLabel(label)
     }
@@ -103,10 +119,10 @@ struct MenuBarFooterView: View {
 
 #if DEBUG
 #Preview {
-    MenuBarFooterView(settingsService: SettingsService()) {
-    } onCheckForUpdates: {
-    } onQuit: {
-    }
+    MenuBarFooterView(
+        settingsService: SettingsService(), onDismissMenu: {}, onCheckForUpdates: {},
+        onQuit: {}, application: NSApplication.shared
+    )
     .frame(width: 320)
     .background(Color(NSColor.windowBackgroundColor))
 }

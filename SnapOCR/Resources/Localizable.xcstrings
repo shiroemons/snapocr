@@ -1,6 +1,116 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "History key" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "履歴の暗号鍵"
+          }
+        }
+      }
+    },
+    "This Mac only (Secure Enclave)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Mac のみ（Secure Enclave）"
+          }
+        }
+      }
+    },
+    "Keychain" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーチェーン"
+          }
+        }
+      }
+    },
+    "Rotate Key…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鍵を更新…"
+          }
+        }
+      }
+    },
+    "Re-encrypt all history with a new key?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しい鍵で履歴全件を再暗号化しますか？"
+          }
+        }
+      }
+    },
+    "Secure Enclave keys cannot move to another Mac. Old keys are kept for backups." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Secure Enclave の鍵は別の Mac に移行できません。以前の鍵はバックアップの復元用に残ります。"
+          }
+        }
+      }
+    },
+    "Key rotation failed. Your original history is unchanged." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鍵を更新できませんでした。元の履歴は変更されていません。"
+          }
+        }
+      }
+    },
+    "Access OCR history" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OCR 履歴にアクセスする"
+          }
+        }
+      }
+    },
+    "History is locked" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "履歴はロックされています"
+          }
+        }
+      }
+    },
+    "Require authentication to view history" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "履歴の表示に本人認証を要求"
+          }
+        }
+      }
+    },
+    "Clear copied text after 60 seconds" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コピーしたテキストを60秒後に消去"
+          }
+        }
+      }
+    },
     "A global hotkey lets you start a capture from anywhere, even when SnapOCR is in the background. The default shortcut is ⌃⇧O." : {
       "comment" : "Hotkey step description explaining the hotkey feature and default shortcut",
       "localizations" : {
@@ -820,6 +930,17 @@
         }
       }
     },
+    "History is unavailable. New captures will not be saved." : {
+      "comment" : "Error when neither persistent nor in-memory history can be opened",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "履歴を利用できません。新しいキャプチャは保存されません。"
+          }
+        }
+      }
+    },
     "Includes the beginning of the recognized text in the notification. It can be seen during screen sharing and in the notification history." : {
       "comment" : "Description of the notification preview toggle",
       "localizations" : {
@@ -1463,17 +1584,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "画面キャプチャで認識したテキストを後で参照できるよう保存します。"
-          }
-        }
-      }
-    },
-    "Screen capture failed" : {
-      "comment" : "Error when screen capture operation fails",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "画面キャプチャに失敗しました"
           }
         }
       }

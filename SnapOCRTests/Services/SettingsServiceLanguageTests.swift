@@ -8,10 +8,26 @@ import Testing
 @Suite("SettingsService Language Tests")
 @MainActor
 struct SettingsServiceLanguageTests {
-    private let testDefaults = TestUserDefaults()
+    private let testDefaults = TestUserDefaults.make()
 
     private func makeService() -> SettingsService {
         SettingsService(userDefaults: testDefaults)
+    }
+
+    @Test func systemLanguageDefaultsToEnglishWhenMissingOrUnsupported() {
+        #expect(AppLanguage.system.resolvedCode(preferred: nil) == "en")
+        #expect(AppLanguage.system.resolvedCode(preferred: "fr-FR") == "en")
+        #expect(AppLanguage.system.resolvedCode(preferred: "ja-JP") == "ja")
+        #expect(AppLanguage.english.resolvedCode(preferred: "ja-JP") == "en")
+    }
+
+    @Test func missingTranslationFallsBackToOriginalResources() throws {
+        let resources = try localizationBundle(for: "en")
+        let settings = makeService()
+        settings.appLanguage = .japanese
+        let fallback = settings.resolveLocalizationBundle(in: resources)
+        #expect(fallback === resources)
+        #expect(String(localized: "Text Copied", bundle: fallback, comment: "") == "Text Copied")
     }
 
     @Test(arguments: [(AppLanguage.english, "Text Copied"), (AppLanguage.japanese, "テキストをコピーしました")])

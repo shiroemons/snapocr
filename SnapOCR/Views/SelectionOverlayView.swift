@@ -35,11 +35,10 @@ final class SelectionOverlayView: NSView {
     private var lastFocusReclaim: ContinuousClock.Instant?
 
     private var cachedCursor: NSCursor?
-    private var cachedMouseLocation: NSPoint = .zero
-    private var cachedCurrentRect: CGRect = .zero
+    private var cachedLabel = (0, 0)
 
     override var acceptsFirstResponder: Bool { true }
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func acceptsFirstMouse(for _: NSEvent?) -> Bool { true }
 
     // MARK: - Drawing
 
@@ -66,14 +65,15 @@ final class SelectionOverlayView: NSView {
     }
 
     /// クロスヘア + 座標テキストを含む動的カーソルを生成
-    private func makeCursorWithLabel() -> NSCursor {
-        if let cached = cachedCursor,
-           mouseLocation == cachedMouseLocation,
-           currentRect == cachedCurrentRect {
-            return cached
-        }
+    func makeCursorWithLabel() -> NSCursor {
+        // Retina の端数移動や画面外へのドラッグで表示値が変わらない間は描画し直さない。
+        let label = currentRect.isEmpty
+            ? (Int(mouseLocation.x), Int(bounds.height - mouseLocation.y))
+            : (Int(currentRect.width), Int(currentRect.height))
+        if let cachedCursor, cachedLabel == label { return cachedCursor }
 
-        let (line1, line2) = cursorLabelLines()
+        let line1 = label.0.formatted(.number)
+        let line2 = label.1.formatted(.number)
         let size1 = Self.labelString(line1, outlined: false).size()
         let size2 = Self.labelString(line2, outlined: false).size()
         let textHeight = size1.height
@@ -102,19 +102,10 @@ final class SelectionOverlayView: NSView {
             return true
         }
 
-        cachedMouseLocation = mouseLocation
-        cachedCurrentRect = currentRect
+        cachedLabel = label
         let cursor = NSCursor(image: image, hotSpot: NSPoint(x: crossCenterX, y: imageHeight - crossCenterY))
         cachedCursor = cursor
         return cursor
-    }
-
-    /// Returns (line1, line2) label strings — coordinates when idle, dimensions when dragging.
-    private func cursorLabelLines() -> (String, String) {
-        let (first, second) = currentRect.isEmpty
-            ? (Int(mouseLocation.x), Int(bounds.height - mouseLocation.y))
-            : (Int(currentRect.width), Int(currentRect.height))
-        return (first.formatted(.number), second.formatted(.number))
     }
 
     nonisolated private static func labelString(_ text: String, outlined: Bool) -> NSAttributedString {
@@ -124,7 +115,7 @@ final class SelectionOverlayView: NSView {
                 .font: font,
                 .foregroundColor: NSColor.white,
                 .strokeColor: NSColor.white,
-                .strokeWidth: NSNumber(value: -4.0)
+                .strokeWidth: -4.0
             ]
             : [.font: font, .foregroundColor: NSColor.black]
         return NSAttributedString(string: text, attributes: attributes)
@@ -240,13 +231,13 @@ final class SelectionOverlayView: NSView {
         // .common モードで登録し、スペース遷移アニメーション中もタイマーが発火するようにする
         let timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, let win = self.window as? SelectionOverlayWindow else { return }
+                guard let self, let win = self.window as? SelectionOverlayWindow, win.isVisible else { return }
 
-                self.reclaimFocusIfNeeded(of: win)
+                self.reclaimFocusIfNeeded(of: win, now: .now)
 
                 let windowPoint = win.convertPoint(fromScreen: NSEvent.mouseLocation)
                 self.mouseLocation = self.convert(windowPoint, from: nil)
-                self.makeCursorWithLabel().set()
+                self.refreshCursor()
             }
         }
         RunLoop.main.add(timer, forMode: .common)
@@ -255,7 +246,7 @@ final class SelectionOverlayView: NSView {
 
     override func mouseMoved(with event: NSEvent) {
         mouseLocation = convert(event.locationInWindow, from: nil)
-        makeCursorWithLabel().set()
+        refreshCursor()
     }
 
     func refreshCursor() {
@@ -268,10 +259,9 @@ final class SelectionOverlayView: NSView {
     }
 
     /// Esc を受け取るためキーウィンドウは取り戻すが、システムのダイアログと奪い合わないよう頻度を抑える
-    private func reclaimFocusIfNeeded(of overlayWindow: SelectionOverlayWindow) {
+    func reclaimFocusIfNeeded(of overlayWindow: SelectionOverlayWindow, now: ContinuousClock.Instant) {
         guard !overlayWindow.isKeyWindow else { return }
 
-        let now = ContinuousClock.now
         if let last = lastFocusReclaim, last.duration(to: now) < Constants.focusReclaimInterval {
             return
         }

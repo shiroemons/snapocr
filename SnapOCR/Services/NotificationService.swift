@@ -7,11 +7,19 @@ import AppKit
 import os
 @preconcurrency import UserNotifications
 
+protocol NotificationDelivering: AnyObject {
+    var delegate: (any UNUserNotificationCenterDelegate)? { get set }
+    func requestAuthorization(options: UNAuthorizationOptions) async throws -> Bool
+    func add(_ request: UNNotificationRequest) async throws
+}
+
+extension UNUserNotificationCenter: NotificationDelivering {}
+
 /// 範囲選択でアプリが前面になっているので、デリゲートがないと通知のバナーが表示されない。
 private final class ForegroundNotificationPresenter: NSObject, UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(
-        _ center: UNUserNotificationCenter,
-        willPresent notification: UNNotification
+        _: UNUserNotificationCenter,
+        willPresent _: UNNotification
     ) async -> UNNotificationPresentationOptions {
         [.banner, .list]
     }
@@ -27,30 +35,32 @@ struct NotificationService: NotificationServiceProtocol {
     nonisolated private static let logger = Logger(category: "NotificationService")
     /// `UNUserNotificationCenter.delegate` は弱参照なので、ここで保持する。
     private static let foregroundPresenter = ForegroundNotificationPresenter()
+    var toast: ToastWindow = .shared
+    var center: any NotificationDelivering = UNUserNotificationCenter.current()
+    var sound: @MainActor (String) -> Void = Self.playSound
 
     // MARK: - Notify
 
     func notifySuccess(text: String, settings: SettingsService) {
         if settings.isNotificationCenterEnabled {
-            Self.sendNotification(
-                body: Self.notificationBody(
-                    for: text,
-                    previewEnabled: settings.isNotificationPreviewEnabled,
-                    bundle: settings.localizationBundle
-                ),
+            let body = Self.notificationBody(
+                for: text,
+                previewEnabled: settings.isNotificationPreviewEnabled,
                 bundle: settings.localizationBundle
             )
+            let request = Self.makeRequest(body: body, bundle: settings.localizationBundle)
+            Task { await sendNotification(request) }
         }
         if settings.isCompletionSoundEnabled {
-            Self.playSound(named: settings.completionSoundName)
+            sound(settings.completionSoundName)
         }
         if settings.isToastEnabled {
-            ToastWindow.show(text: text, bundle: settings.localizationBundle)
+            toast.show(text: text, bundle: settings.localizationBundle)
         }
     }
 
     func notifyFailure(message: String) {
-        ToastWindow.showError(message: message)
+        toast.showError(message: message)
     }
 
     // MARK: - Notification Center
@@ -64,10 +74,11 @@ struct NotificationService: NotificationServiceProtocol {
                 comment: "Notification body showing the number of copied characters"
             )
         }
-        return text.count > previewLength ? String(text.prefix(previewLength)) + "…" : text
+        let preview = text.prefix(previewLength)
+        return preview.endIndex == text.endIndex ? text : String(preview) + "…"
     }
 
-    private static func sendNotification(body: String, bundle: Bundle) {
+    private static func makeRequest(body: String, bundle: Bundle) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = String(
             localized: "Text Copied",
@@ -77,20 +88,17 @@ struct NotificationService: NotificationServiceProtocol {
         content.body = body
         content.sound = nil // Sound is handled separately
 
-        let request = UNNotificationRequest(identifier: requestID, content: content, trigger: nil)
-        let center = UNUserNotificationCenter.current()
-        center.delegate = foregroundPresenter
+        return UNNotificationRequest(identifier: requestID, content: content, trigger: nil)
+    }
+
+    private func sendNotification(_ request: UNNotificationRequest) async {
+        center.delegate = Self.foregroundPresenter
         // 許可の要求は、通知が初めて必要になるときまで遅らせる（既に判断済みならダイアログは出ない）
-        center.requestAuthorization(options: [.alert]) { granted, error in
-            if let error {
-                logger.error("Notification authorization failed: \(error.localizedDescription, privacy: .public)")
-            }
-            guard granted else { return }
-            center.add(request) { error in
-                if let error {
-                    logger.error("Failed to add notification: \(error.localizedDescription, privacy: .public)")
-                }
-            }
+        do {
+            guard try await center.requestAuthorization(options: [.alert]) else { return }
+            try await center.add(request)
+        } catch {
+            Self.logger.error("Notification delivery failed: \(error.localizedDescription, privacy: .private)")
         }
     }
 
@@ -102,10 +110,10 @@ struct NotificationService: NotificationServiceProtocol {
     // MARK: - Sound
 
     static func playSound(named name: String) {
-        guard let sound = NSSound(named: NSSound.Name(name)) else {
-            logger.warning("Sound not found: \(name, privacy: .public)")
+        guard let systemSound = NSSound(named: NSSound.Name(name)) else {
+            logger.warning("Sound not found: \(name)")
             return
         }
-        sound.play()
+        systemSound.play()
     }
 }

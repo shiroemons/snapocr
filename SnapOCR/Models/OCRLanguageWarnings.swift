@@ -3,14 +3,10 @@
 //  SnapOCR
 //
 
-import Foundation
-
 struct OCRLanguageWarning: Identifiable, Sendable {
     let id: String
     /// Localization key for the warning message.
     let messageKey: String
-    /// SF Symbol name for the warning icon.
-    let iconName = "exclamationmark.triangle.fill"
 }
 
 enum OCRLanguageWarnings {
@@ -26,8 +22,7 @@ enum OCRLanguageWarnings {
             if definition.isLatinScript { latinCount += 1 }
         }
 
-        let hasJapanese = selectedSet.contains("ja")
-        if hasJapanese && hasChinese {
+        if hasChinese, selectedSet.contains("ja") {
             result.append(OCRLanguageWarning(
                 id: "cjk",
                 messageKey: "Japanese and Chinese enabled together may cause Kanji misrecognition."
@@ -41,7 +36,7 @@ enum OCRLanguageWarnings {
             ))
         }
 
-        if selectedCodes.count >= 6 {
+        if selectedSet.count >= 6 {
             result.append(OCRLanguageWarning(
                 id: "tooMany",
                 messageKey: "Enabling many languages simultaneously may reduce overall accuracy."
