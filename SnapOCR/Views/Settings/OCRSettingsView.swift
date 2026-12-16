@@ -17,8 +17,9 @@ struct OCRSettingsView: View {
             VStack(spacing: 8) {
                 Label {
                     Text(String(
-                        // swiftlint:disable:next line_length
-                        localized: "Narrowing recognition languages improves accuracy. At least one language must be selected.",
+                        localized: """
+                        Narrowing recognition languages improves accuracy. At least one language must be selected.
+                        """,
                         bundle: bundle,
                         comment: "OCR settings recommendation"
                     ))

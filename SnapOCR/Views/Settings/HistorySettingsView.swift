@@ -130,8 +130,10 @@ struct HistorySettingsView: View {
                 } message: { newLimit in
                     Text(
                         String(
-                            // swiftlint:disable:next line_length
-                            localized: "Only the \(newLimit) most recent records will be kept. Older records will be permanently deleted.",
+                            localized: """
+                            Only the \(newLimit) most recent records will be kept. \
+                            Older records will be permanently deleted.
+                            """,
                             bundle: bundle,
                             comment: "Confirmation message when a lower history limit would delete records"
                         )
