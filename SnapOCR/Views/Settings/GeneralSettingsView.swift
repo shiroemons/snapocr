@@ -156,7 +156,6 @@ struct GeneralSettingsView: View {
                         ),
                         action: onShowOnboarding
                     )
-                    .modifier(SettingsActionStyle())
                 }
             }
         }

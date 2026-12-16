@@ -15,8 +15,6 @@
 | 対象 | オン | オフ |
 | --- | --- | --- |
 | 設定全タブと OCR 履歴 | 上端の光沢とインディゴから青緑へのグラデーションをタイトルバーから本文までつなぐ | 標準のタイトルバーと淡い背景 |
-| 一般 | 「オンボーディングを再表示」にガラスのボタンスタイルを適用 | 現行の標準ボタン |
-| 履歴 → 管理 | 「すべての履歴を表示」に同じスタイルを適用 | 現行の標準ボタン |
 | OCR 履歴の上部 | 検索欄と「選択／完了」を一つの角丸の操作バーにまとめる | 現行のバー背景 |
 | OCR 履歴の下部 | 編集中の一括操作バー全体に同じ素材を適用 | 現行のバー背景 |
 
@@ -30,7 +28,7 @@ macOS の外観が残る。トグルの補足は「設定と OCR 履歴のウィ
 ## 技術的な根拠
 
 - SnapOCR の最低対応は macOS 26.0。手元の macOS 26.5 SDK でも
-  [GlassButtonStyle][button] と [Glass.identity][identity] の対応開始は 26.0。
+  [Glass.identity][identity] の対応開始は 26.0。
   最低 OS の引き上げや外部依存の追加は不要。
 - [Apple のデザイン指針][materials]に従い、操作と移動に使う部分に絞る。
   文字中心の画面では標準の `regular` を使い、ガラスを重ねない。
@@ -51,16 +49,15 @@ macOS の外観が残る。トグルの補足は「設定と OCR 履歴のウィ
    `SettingsServicePersistenceTests` で初期値、両値の復元、外観との独立性を確認する。
 2. **一般設定で切り替える。** `GeneralSettingsView` の既存の `@Bindable` を使う。
    `Localizable.xcstrings` にラベルと補足を日英で用意する。
-   `ControlMaterial` は[透明度を下げる設定][reduce]またはコントラスト強調が有効な間、ボタンは標準、バーは不透明な
+   `ControlMaterial` は[透明度を下げる設定][reduce]またはコントラスト強調が有効な間、バーを不透明な
    システム背景にする。保存値は変えず、解除時に元の選択へ戻す。
    アプリ設定、透明度の低減、コントラスト強調の全 8 通りをテストする。
 3. **タイトルバーと本文をつなぐ。** `WindowBackdrop` で背景だけを上端まで広げる。
    タイトルバーの背景を透過し、境界線を消す。タイトルやウィンドウ操作は AppKit に任せる。
    本文の領域を保ち、共通の表示設定を SwiftUI の環境経由で子ビューに渡す。
    実行環境に依存せず、同じウィンドウで標準・ガラス・不透明の切り替えを確認する。
-4. **設定のボタンに適用する。** `GeneralSettingsView` と `HistorySettingsView` で
-   対象のボタンだけに `.buttonStyle(.glass)` を適用する。
-   変更直後に一般タブ内で差を確認できるようにする。
+4. **設定フォーム内は標準のボタンを使う。** [本文領域でのガラスの使用を控える指針][materials]に沿って、
+   「オンボーディングを再表示」と「すべての履歴を表示」はオン・オフともに macOS 標準のスタイルを使う。
    履歴サービスが利用できず履歴タブがない場合も設定できることを確認する。
 5. **履歴のバーに適用する。** `HistoryListView.searchField` と同ファイルの
    `HistoryRows.editingToolbar` で `HistoryBarStyle` を共有する。
@@ -88,7 +85,6 @@ macOS の外観が残る。トグルの補足は「設定と OCR 履歴のウィ
 [color]: https://developer.apple.com/design/human-interface-guidelines/color
 [contrast]: https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum
 [adoption]: https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass
-[button]: https://developer.apple.com/documentation/swiftui/glassbuttonstyle
 [identity]: https://developer.apple.com/documentation/swiftui/glass/identity
 [custom]: https://developer.apple.com/documentation/swiftui/applying-liquid-glass-to-custom-views
 [reduce]: https://developer.apple.com/documentation/swiftui/environmentvalues/accessibilityreducetransparency

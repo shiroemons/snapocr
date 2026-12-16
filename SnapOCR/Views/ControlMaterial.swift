@@ -17,15 +17,6 @@ enum ControlMaterial {
         }
     }
 
-    @ViewBuilder
-    func settingsAction(_ content: some View) -> some View {
-        if self == .glass {
-            content.buttonStyle(.glass)
-        } else {
-            content
-        }
-    }
-
     @ViewBuilder var barBackground: some View {
         switch self {
         case .standard:
@@ -35,14 +26,6 @@ enum ControlMaterial {
         case .opaque:
             Color(nsColor: .windowBackgroundColor)
         }
-    }
-}
-
-struct SettingsActionStyle: ViewModifier {
-    @Environment(\.controlMaterial) private var material
-
-    func body(content: Content) -> some View {
-        material.settingsAction(content)
     }
 }
 

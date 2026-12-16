@@ -91,10 +91,9 @@ struct ViewLayoutTests {
             historyService: history, onShowOnboarding: {}, onShowHistory: {}, updater: updates.updater
         )
         #expect(NSHostingView(rootView: tabs).fittingSize == CGSize(width: 800, height: 600))
-        let material: ControlMaterial = glass ? .glass : .standard
         expectFits(GeneralSettingsView(
             permissionService: permission, settingsService: settings, loginItemService: login, onShowOnboarding: {}
-        ).environment(\.controlMaterial, material))
+        ))
         expectFits(OCRSettingsView(settingsService: settings))
         expectFits(UpdateSettingsView(settingsService: settings, updater: updates.updater))
         for enabled in [true, false] {
@@ -102,8 +101,7 @@ struct ViewLayoutTests {
             settings.isCompletionSoundEnabled = enabled
             expectFits(NotificationSettingsView(settingsService: settings))
             let preferences = HistoryPreferences(settingsService: settings, historyService: history)
-            expectFits(HistorySettingsView(preferences: preferences, onShowHistory: {})
-                .environment(\.controlMaterial, material))
+            expectFits(HistorySettingsView(preferences: preferences, onShowHistory: {}))
             #expect(settings.isHistoryEnabled == enabled)
             #expect(settings.isCompletionSoundEnabled == enabled)
             #expect(history.recordCount() == 1)
@@ -133,7 +131,6 @@ extension ViewLayoutTests {
         let material = ControlMaterial(glassEnabled: glass, reduceTransparency: reduce, contrast: contrast)
         #expect(material == expected)
         expectFits(WindowBackground(material: material))
-        expectFits(material.settingsAction(Button("Show All History") {}))
         expectFits(material.barBackground, width: 500, height: 40)
     }
 
@@ -243,18 +240,18 @@ extension ViewLayoutTests {
         expectFits(view, width: 500, height: 400)
         history.addRecord(text: String(repeating: "長い行", count: 100), languages: ["ja"])
         expectFits(view, width: 500, height: 400)
-        let record = try #require(history.recentRecords.first)
         history.addRecord(text: "Another record", languages: ["en"])
+        let rows = view.rows(for: history.fetchAll())
+        // 一覧の遅延描画に依存せず、全文が収まる行と省略される行をどちらも検証する。
+        for record in rows.records {
+            expectFits(rows.row(for: record), width: 460, height: 150)
+        }
         view.selection.toggleEditing()
-        view.rows(for: history.fetchAll()).toggleAll()
+        rows.toggleAll()
         expectFits(view, width: 500, height: 400)
         #expect(view.selection.selectedIDs.count == 2)
-        for editing in [true, false] {
-            let row = HistoryRowView(
-                record: record, settingsService: settings, isCopied: false,
-                isEditing: editing, isSelected: editing, onCopy: {}, onDelete: {}
-            )
-            expectFits(row, width: 460, height: 150)
+        for record in rows.records {
+            expectFits(rows.row(for: record), width: 460, height: 150)
         }
     }
 
