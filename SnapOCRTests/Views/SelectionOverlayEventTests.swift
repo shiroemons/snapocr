@@ -6,6 +6,7 @@ import Testing
 @Suite("SelectionOverlay Event Tests")
 @MainActor
 final class SelectionOverlayEventTests {
+    private let settings = SettingsService(userDefaults: TestUserDefaults.make())
     private let overlay = SelectionOverlayView(frame: CGRect(x: 0, y: 0, width: 120, height: 80))
     private let start = CGPoint(x: 20, y: 30)
     private var selections: [CGRect] = []
@@ -17,7 +18,7 @@ final class SelectionOverlayEventTests {
     }
 
     @Test func cancelledTaskDoesNotPresentRegionSelector() async {
-        let task = Task { @MainActor in await DefaultRegionSelector().selectRegion() }
+        let task = Task { @MainActor in await DefaultRegionSelector().selectRegion(settings: settings) }
         task.cancel()
         let result = await task.value
         #expect(result == nil)
@@ -39,10 +40,12 @@ final class SelectionOverlayEventTests {
             Issue.record("画面が見つからないか、すでにキャンセルされている")
             window.overlayView.onSelectionCancelled?()
         }
-        let missing = await SelectionOverlayWindow.selectRegion(present: unexpected, currentScreen: { nil })
+        let missing = await SelectionOverlayWindow.selectRegion(
+            settings: settings, present: unexpected, currentScreen: { nil }
+        )
         #expect(missing == nil)
         let task = Task { @MainActor in
-            await SelectionOverlayWindow.selectRegion(present: unexpected, currentScreen: {
+            await SelectionOverlayWindow.selectRegion(settings: settings, present: unexpected, currentScreen: {
                 withUnsafeCurrentTask { $0?.cancel() }
                 return screen
             })
@@ -69,13 +72,15 @@ extension WindowLifecycleTests {
     }
 
     @Test func escapeClosesDefaultSelectorAfterSpaceChange() async throws {
-        let task = Task { @MainActor in await DefaultRegionSelector().selectRegion() }
+        let settings = SettingsService(userDefaults: TestUserDefaults.make())
+        let task = Task { @MainActor in await DefaultRegionSelector().selectRegion(settings: settings) }
         defer { task.cancel() }
         func visibleSelector() -> SelectionOverlayWindow? {
             NSApp.windows.compactMap { $0 as? SelectionOverlayWindow }.first(where: \.isVisible)
         }
         await waitUntil("範囲選択の表示") { visibleSelector() != nil }
         let window = try #require(visibleSelector())
+        #expect(window.overlayView.settings === settings)
         window.makeFirstResponder(nil)
         window.becomeKey()
         #expect(window.firstResponder === window.overlayView)
@@ -119,7 +124,7 @@ extension WindowLifecycleTests {
 extension SelectionOverlayEventTests {
     @Test func completionReturnsDisplayGeometryAndDisarmsCancellation() async throws {
         let rect = CGRect(x: 2, y: 3, width: 50, height: 30)
-        let result = await SelectionOverlayWindow.selectRegion { window in
+        let result = await SelectionOverlayWindow.selectRegion(settings: settings) { window in
             #expect(window.canBecomeKey && window.canBecomeMain)
             #expect(window.acceptsMouseMovedEvents)
             #expect(window.overlayView.acceptsFirstMouse(for: nil))
@@ -141,7 +146,7 @@ extension SelectionOverlayEventTests {
     @Test func cancellationWhileWaitingDisarmsCompletion() async throws {
         var presented: SelectionOverlayWindow?
         let task = Task { @MainActor in
-            await SelectionOverlayWindow.selectRegion { presented = $0 }
+            await SelectionOverlayWindow.selectRegion(settings: settings) { presented = $0 }
         }
         defer { task.cancel() }
         await waitUntil("選択の開始") { presented != nil }
@@ -185,6 +190,22 @@ extension SelectionOverlayEventTests {
         #expect(drag !== moved)
         #expect(drag.hotSpot == original.hotSpot)
         #expect(drag.image.tiffRepresentation != nil)
+    }
+
+    @Test func changingCursorMaterialKeepsSelectionAndHotSpot() throws {
+        overlay.mouseDown(with: try mouseEvent(.leftMouseDown, at: start))
+        let end = CGPoint(x: 90, y: 60)
+        overlay.mouseDragged(with: try mouseEvent(.leftMouseDragged, at: end))
+        let original = overlay.makeCursorWithLabel()
+        let glass = overlay.makeCursorWithLabel(material: .glass)
+        #expect(overlay.makeCursorWithLabel(material: .glass) === glass)
+        let opaque = overlay.makeCursorWithLabel(material: .opaque)
+        #expect(glass.hotSpot == original.hotSpot && opaque.hotSpot == original.hotSpot)
+        let glassImage = try #require(glass.image.tiffRepresentation)
+        #expect(glassImage != original.image.tiffRepresentation)
+        #expect(glassImage != opaque.image.tiffRepresentation)
+        overlay.mouseUp(with: try mouseEvent(.leftMouseUp, at: end))
+        #expect(selections == [CGRect(x: 20, y: 30, width: 70, height: 30)])
     }
 
     @Test func mouseUpCompletesDragWithinOverlayBounds() throws {

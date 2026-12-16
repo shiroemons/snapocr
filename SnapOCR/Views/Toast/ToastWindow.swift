@@ -19,10 +19,12 @@ private enum Constants {
 // MARK: - SwiftUI Content View
 
 struct ToastContentView: View {
+    let settings: SettingsService
     let systemImage: String
     let tint: Color
     let title: String
     let detail: String?
+    var preferences = MaterialPreferences()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -43,14 +45,17 @@ struct ToastContentView: View {
                     .lineLimit(Constants.maxTextLines)
                     .truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.supportingText)
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .frame(width: Constants.windowWidth)
         .frame(maxHeight: Constants.maxWindowHeight)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10))
+        .background {
+            PanelBackground(material: preferences.resolve(settings))
+                .clipShape(.rect(cornerRadius: 12))
+        }
     }
 }
 
@@ -72,14 +77,15 @@ final class ToastWindow {
         self.present = present
     }
 
-    func show(text: String, bundle: Bundle) {
+    func show(text: String, settings: SettingsService) {
         let title = String(
             localized: "Copied to Clipboard",
-            bundle: bundle,
+            bundle: settings.localizationBundle,
             comment: "Toast notification title when OCR text is copied to clipboard"
         )
         show(
             ToastContentView(
+                settings: settings,
                 systemImage: "checkmark.circle.fill",
                 tint: .success,
                 title: title,
@@ -90,9 +96,10 @@ final class ToastWindow {
     }
 
     /// 失敗をユーザーに伝える。トーストの設定に関係なく表示する。
-    func showError(message: String) {
+    func showError(message: String, settings: SettingsService) {
         show(
             ToastContentView(
+                settings: settings,
                 systemImage: "exclamationmark.triangle.fill",
                 tint: .orange,
                 title: message,

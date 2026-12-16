@@ -24,16 +24,16 @@ protocol ClipboardServiceProtocol {
 
 protocol NotificationServiceProtocol {
     func notifySuccess(text: String, settings: SettingsService)
-    func notifyFailure(message: String)
+    func notifyFailure(message: String, settings: SettingsService)
 }
 
 protocol RegionSelectorProtocol {
-    func selectRegion() async -> SelectionResult?
+    func selectRegion(settings: SettingsService) async -> SelectionResult?
 }
 
 struct DefaultRegionSelector: RegionSelectorProtocol {
-    func selectRegion() async -> SelectionResult? {
-        await SelectionOverlayWindow.selectRegion()
+    func selectRegion(settings: SettingsService) async -> SelectionResult? {
+        await SelectionOverlayWindow.selectRegion(settings: settings)
     }
 }
 
