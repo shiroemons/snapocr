@@ -100,23 +100,21 @@ final class SelectionOverlayWindow: NSWindow {
 // MARK: - Async Region Selection
 
 extension SelectionOverlayWindow {
+    static func screen(at point: NSPoint, screens: [NSScreen], main: NSScreen?) -> NSScreen? {
+        // AppKit の画面上端は maxY を含む。
+        screens.first { NSMouseInRect(point, $0.frame, false) } ?? main ?? screens.first
+    }
+
     @MainActor
     static func selectRegion(
-        present: @MainActor (SelectionOverlayWindow) -> Void = { $0.show() }
-    ) async -> SelectionResult? {
-        guard !Task.isCancelled else { return nil }
-        let mouseLocation = NSEvent.mouseLocation
-        // CGRect.contains は上端の maxY を含まないが、AppKit のマウス座標は画面の上端で maxY になる
-        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(mouseLocation, $0.frame, false) })
-            ?? NSScreen.main
-            ?? NSScreen.screens.first
-        else { return nil }
-
-        guard let screenNumber = screen.deviceDescription[
-            NSDeviceDescriptionKey("NSScreenNumber")
-        ] as? CGDirectDisplayID else {
-            return nil
+        present: @MainActor (SelectionOverlayWindow) -> Void = { $0.show() },
+        currentScreen: () -> NSScreen? = {
+            screen(at: NSEvent.mouseLocation, screens: NSScreen.screens, main: NSScreen.main)
         }
+    ) async -> SelectionResult? {
+        guard !Task.isCancelled,
+              let screen = currentScreen(),
+              let screenNumber = screen.cgDirectDisplayID else { return nil }
 
         let window = SelectionOverlayWindow(screen: screen)
         return await withTaskCancellationHandler {

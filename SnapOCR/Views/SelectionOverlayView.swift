@@ -233,7 +233,7 @@ final class SelectionOverlayView: NSView {
             MainActor.assumeIsolated {
                 guard let self, let win = self.window as? SelectionOverlayWindow, win.isVisible else { return }
 
-                self.reclaimFocusIfNeeded(of: win)
+                self.reclaimFocusIfNeeded(of: win, now: .now)
 
                 let windowPoint = win.convertPoint(fromScreen: NSEvent.mouseLocation)
                 self.mouseLocation = self.convert(windowPoint, from: nil)
@@ -259,10 +259,9 @@ final class SelectionOverlayView: NSView {
     }
 
     /// Esc を受け取るためキーウィンドウは取り戻すが、システムのダイアログと奪い合わないよう頻度を抑える
-    private func reclaimFocusIfNeeded(of overlayWindow: SelectionOverlayWindow) {
+    func reclaimFocusIfNeeded(of overlayWindow: SelectionOverlayWindow, now: ContinuousClock.Instant) {
         guard !overlayWindow.isKeyWindow else { return }
 
-        let now = ContinuousClock.now
         if let last = lastFocusReclaim, last.duration(to: now) < Constants.focusReclaimInterval {
             return
         }
