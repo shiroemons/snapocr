@@ -4,7 +4,7 @@ Last updated: 2026-12-16
 
 ## Overview
 
-Text recognition runs entirely on your device. If Apple’s VisionKit returns no text, SnapOCR retries locally with Apple’s Vision framework. SnapOCR never uploads screenshots or recognized text.
+Text recognition runs entirely on your device using Apple's VisionKit framework (`ImageAnalyzer`). SnapOCR never uploads screenshots or recognized text.
 
 ## Data Collection
 
