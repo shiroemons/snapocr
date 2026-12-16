@@ -12,11 +12,12 @@ struct PaletteTests {
     func controlsContrastWithTheirBackgrounds(name: NSAppearance.Name, minimum: Double) throws {
         let appearance = try #require(NSAppearance(named: name))
         let background = try luminance(of: .windowBackgroundColor, in: appearance)
-        for asset in ["AccentColor", "Success"] {
+        // 小さな補足文は色のついた背景でも読めるよう、単色の背景では余裕を持たせる。
+        for (asset, target) in [("AccentColor", minimum), ("Success", minimum), ("SupportingText", 7.0)] {
             let color = try #require(NSColor(named: asset, bundle: .main))
             let foreground = try luminance(of: color, in: appearance)
             let ratio = (max(foreground, background) + 0.05) / (min(foreground, background) + 0.05)
-            #expect(ratio >= minimum, "\(asset) / \(name.rawValue)")
+            #expect(ratio >= target, "\(asset) / \(name.rawValue)")
         }
         let fill = try #require(NSColor(named: "SelectionFill", bundle: .main))
         let selection = try luminance(of: fill, in: appearance)

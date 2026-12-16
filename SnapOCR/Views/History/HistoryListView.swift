@@ -98,13 +98,15 @@ struct HistoryListView: View {
 
 extension HistoryListView {
     private func searchField(records: [CaptureRecord]) -> some View {
-        HStack(spacing: 0) {
+        let prompt = String(localized: "Search history...", bundle: bundle, comment: "History search placeholder")
+        return HStack(spacing: 0) {
             HStack {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(Color.accentColor)
                 TextField(
-                    String(localized: "Search history...", bundle: bundle, comment: "History search placeholder"),
-                    text: $selection.searchText
+                    prompt,
+                    text: $selection.searchText,
+                    prompt: Text(prompt).foregroundStyle(Color.supportingText)
                 )
                 .textFieldStyle(.plain)
                 if !searchText.isEmpty {
@@ -142,7 +144,7 @@ extension HistoryListView {
             }
         }
         .buttonStyle(.plain)
-        .foregroundStyle(Color.accentColor.mix(with: .primary, by: 0.4))
+        .foregroundStyle(Color.accentColor.mix(with: .primary, by: 0.7))
         // 編集中に全件が消えても編集モードを抜けられるよう、編集中は無効にしない
         .disabled(records.isEmpty && !isEditing)
         .frame(width: 60)
@@ -171,6 +173,7 @@ extension HistoryListView {
                 String(localized: "No History", bundle: bundle, comment: "Empty history title"),
                 systemImage: "clock.arrow.circlepath"
             )
+            .foregroundStyle(Color.primary)
         } description: {
             if searchText.isEmpty {
                 Text(
@@ -180,10 +183,12 @@ extension HistoryListView {
                         comment: "Empty history description"
                     )
                 )
+                .foregroundStyle(Color.supportingText)
             } else {
                 Text(
                     String(localized: "No results for \"\(searchText)\".", bundle: bundle, comment: "No search results")
                 )
+                .foregroundStyle(Color.supportingText)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

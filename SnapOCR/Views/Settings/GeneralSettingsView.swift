@@ -129,6 +129,7 @@ struct GeneralSettingsView: View {
                         localized: "Adds a glass appearance to Settings and OCR History.",
                         bundle: bundle
                     ))
+                    .foregroundStyle(Color.supportingText)
                 }
                 Picker(
                     String(localized: "Language", bundle: bundle, comment: "Language picker label in General settings"),

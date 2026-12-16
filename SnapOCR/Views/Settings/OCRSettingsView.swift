@@ -26,7 +26,7 @@ struct OCRSettingsView: View {
                 } icon: {
                     Image(systemName: "info.circle")
                 }
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.supportingText)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal)
 

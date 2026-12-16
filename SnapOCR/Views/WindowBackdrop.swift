@@ -84,13 +84,14 @@ struct WindowBackground: View {
                         colors: [
                             .indigo, .blue.opacity(0.28), .cyan.opacity(0.85),
                             .blue.opacity(0.55), .clear, .teal.opacity(0.45),
-                            .indigo.opacity(0.8), .blue.opacity(0.32), .teal
+                            .indigo.opacity(0.8), .blue.opacity(0.32), .teal.opacity(0.8)
                         ]
                     )
                     .opacity(scheme == .dark ? 0.24 : 0.36)
                     .overlay {
                         LinearGradient(
-                            colors: [.white.opacity(scheme == .dark ? 0.05 : 0.32), .clear],
+                            // ガラスのタブが明るくなるため、背面は文字と逆の明度に寄せる。
+                            colors: [scheme == .dark ? .black.opacity(0.25) : .white.opacity(0.32), .clear],
                             startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.28)
                         )
                     }

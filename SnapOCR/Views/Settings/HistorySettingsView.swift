@@ -177,7 +177,7 @@ struct HistorySettingsView: View {
                 )
             )
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.supportingText)
 
             if preferences.historyEnabled {
                 Picker(
@@ -229,6 +229,7 @@ struct HistorySettingsView: View {
                 Text(preferences.historyService.deviceBound
                     ? String(localized: "This Mac only (Secure Enclave)", bundle: bundle)
                     : String(localized: "Keychain", bundle: bundle))
+                    .foregroundStyle(Color.supportingText)
                 Button(String(localized: "Rotate Key…", bundle: bundle), action: preferences.requestRotation)
                     .disabled(!preferences.historyService.isPersistent || preferences.settingsService.authenticating)
             }
