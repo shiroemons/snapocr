@@ -47,6 +47,17 @@ ScreenCaptureKit の撮影開始エラー（`SCStreamErrorDomain Code=-3811`）�
 | アクセシビリティ | メニューアイコンの読み上げ文言 | トーストの通知先に渡すタイトル、日英の表示切替、権限別の状態 | VoiceOver 実音声、全画面のキーボード巡回 |
 | 更新 | Debug で自動更新を開始しない設定、更新設定タブを表示 | 更新可否の再確認、設定の読み書き、自動インストールの条件、フィード URL、署名公開鍵の長さ、署名必須、展開前の検証、パッケージ更新の禁止 | 署名済み配布版の更新、署名不正時の拒否 |
 
+## 設定と OCR 履歴の画面
+
+日本語のテスト用ウィンドウを撮影した。一般設定では画面収録が未許可の状態を示し、OCR 履歴にはサンプルデータを使用した。画像は表示用の WebP で、以下の測定には圧縮前の PNG を使用した。
+
+| 画面 | ライト | ダーク |
+| --- | --- | --- |
+| 一般設定・オフ | [ライト](screenshots/settings-light-off.webp) | [ダーク](screenshots/settings-dark-off.webp) |
+| 一般設定・オン | [ライト](screenshots/settings-light-on.webp) | [ダーク](screenshots/settings-dark-on.webp) |
+| 履歴設定・オン | [ライト](screenshots/history-settings-light.webp) | [ダーク](screenshots/history-settings-dark.webp) |
+| OCR 履歴・編集中・オン | [ライト](screenshots/history-light.webp) | [ダーク](screenshots/history-dark.webp) |
+
 ## 文字の読みやすさ
 
 設定の全 5 項目をテスト用の設定ウィンドウで切り替え、タイトルと選択の一致を確認した。日本語・英語、ライト・ダーク、ガラスのオン・オフの全 8 通りで撮影した。計 40 枚について、タイトルとセグメント内のラベル 5 個の計 240 標本を測定した。
