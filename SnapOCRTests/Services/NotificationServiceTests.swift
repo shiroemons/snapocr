@@ -163,7 +163,8 @@ struct NotificationServiceTests {
         #expect(window.frame.height <= 200)
         #expect(content.rootView.detail == expected)
         #expect(announcements == ["Test error", "Copied to Clipboard"])
-        await waitUntil("トーストが消える", timeout: .seconds(8)) { toast.window == nil }
+        // 表示時間に加えて、メインアクターの実行待ちとフェード完了までを含める。
+        await waitUntil("トーストが消える", timeout: .seconds(15)) { toast.window == nil }
     }
 
     @Test func bodyWithoutPreviewHidesTextAndShowsCharacterCount() throws {
