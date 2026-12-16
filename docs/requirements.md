@@ -54,7 +54,7 @@
 | アーキテクチャ | MVVM + Service 層 | SwiftUI + `@Observable` との親和性が高い。メニューバーユーティリティの規模に適切（TCA はオーバーキル） |
 | UI フレームワーク | SwiftUI（デプロイメントターゲット macOS 26.0） | Liquid Glass デザイン対応、最新 API を活用可能 |
 | メニューバー | NSMenu + NSHostingView (SwiftUI ハイブリッド) | NSPopover より高速でネイティブな挙動。リッチ UI を NSMenu 内に描画 |
-| OCR エンジン | VisionKit (`ImageAnalyzer`) | OS 標準、構造化テキスト認識（`transcript` による自動読み順解決）、縦書き日本語対応、外部依存なし |
+| OCR エンジン | VisionKit (`ImageAnalyzer`) と Vision (`RecognizeTextRequest`) | OS 標準の機能で読み順を保ち、文字を取得できなかった場合も端末内で再認識する |
 | スクリーンキャプチャ | ScreenCaptureKit | macOS 12.3+ のモダンな画面キャプチャ API |
 | ホットキー | Carbon API (`RegisterEventHotKey`) | レガシーだが最も確実。アクセシビリティ権限不要、多数の実績あり |
 | データ永続化 | SwiftData | macOS 26 で安定した Apple 純正 ORM。OCR 履歴の保存に最適 |
@@ -94,7 +94,7 @@
 - **縦書きテキスト対応**: `ImageAnalyzer` が自動的に検出・処理
 - 認識結果は `analysis.transcript` で取得（自動的に適切な読み順で構造化済み）
   - 横書き・縦書きの読み順ソートは `ImageAnalyzer` が内部処理
-  - 手動での座標ベースのソートは不要
+- 結果が空または空白のみの場合に限り、キャンセルを確認して Vision で 1 回再認識する。CPU を利用できる処理段階では CPU を指定し、言語は設定に従う。言語の指定がなければ自動検出する
 
 #### 3.1.4 クリップボードへのコピー
 
@@ -437,7 +437,7 @@ Sparkle を更新するときは、`Package.resolved` と `release.yml` の `SPA
 
 | テスト対象 | テスト内容 | 方式 |
 |-----------|-----------|------|
-| OCR フロー | 代替サービスでの失敗と中断、合成画像と専用ウィンドウを使った VisionKit の実認識 | `@Test` |
+| OCR フロー | 代替サービスでの失敗と中断、合成画像と専用ウィンドウを使った実認識、空の結果からの Vision による再認識 | `@Test` |
 | 設定管理 | UserDefaults の読み書き、デフォルト値 | `@Suite` でグループ化 |
 | クリップボード | `NSPasteboard` へのコピー処理 | `@Test` |
 | 履歴管理 | SwiftData CRUD、件数制限、検索、再コピー、暗号化と移行 | 通常はメモリ内、移行と暗号化は一時 SQLite ストアで検証 |
@@ -666,8 +666,7 @@ Carbon API (`RegisterEventHotKey` / `UnregisterEventHotKey`) を採用する。
 ### 7.2 縦書きテキストの読み順
 
 - VisionKit `ImageAnalyzer` の `analysis.transcript` は、横書き・縦書きを問わず適切な読み順で構造化済みのテキストを返す
-- `VNRecognizeTextRequest` と異なり、手動での座標ベースのソートや縦書き判定ロジックは不要
-- より高度なテキスト操作が必要な場合は、`analysis` の個別テキスト観察結果にアクセス可能
+- 再認識時は Vision が返した順に各領域の第 1 候補を改行で結合する。複数列の縦書きでは読み順が異なる可能性がある
 
 ### 7.3 macOS Tahoe の画面収録権限
 
