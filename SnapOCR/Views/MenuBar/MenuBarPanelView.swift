@@ -15,7 +15,7 @@ struct MenuBarPanelView: View {
 
     let permissionService: PermissionService
     let settingsService: SettingsService
-    let historyService: HistoryService
+    let historyService: HistoryService?
     let onCapture: () -> Void
     let onDismissMenu: () -> Void
     let onShowHistory: () -> Void
@@ -50,13 +50,14 @@ struct MenuBarPanelView: View {
 
             divider
 
-            RecentCapturesView(
-                settingsService: settingsService,
-                historyService: historyService,
-                onShowHistory: onShowHistory
-            )
-
-            divider
+            if let historyService {
+                RecentCapturesView(
+                    settingsService: settingsService,
+                    historyService: historyService,
+                    onShowHistory: onShowHistory
+                )
+                divider
+            }
 
             MenuBarFooterView(
                 settingsService: settingsService,
@@ -80,34 +81,18 @@ struct MenuBarPanelView: View {
 }
 
 #if DEBUG
-private func makePreviewHistory() -> HistoryService {
-    do {
-        let container = try ModelContainer(
-            for: CaptureRecord.self,
-            configurations: .init(isStoredInMemoryOnly: true)
-        )
-        return try HistoryService(modelContainer: container)
-    } catch {
-        fatalError("Preview ModelContainer failed: \(error)")
-    }
-}
-
 #Preview {
-    let historyService = makePreviewHistory()
-    MenuBarPanelView(
-        permissionService: PermissionService(),
-        settingsService: SettingsService(),
-        historyService: historyService
-    ) {
-        // capture
-    } onDismissMenu: {
-        // dismiss menu
-    } onShowHistory: {
-        // history
-    } onCheckForUpdates: {
-        // check for updates
-    } onQuit: {
-        // quit
+    let history = Result { try HistoryService(configuration: ModelConfiguration(isStoredInMemoryOnly: true)) }
+    switch history {
+    case .success(let service):
+        MenuBarPanelView(
+            permissionService: PermissionService(),
+            settingsService: SettingsService(),
+            historyService: service,
+            onCapture: {}, onDismissMenu: {}, onShowHistory: {}, onCheckForUpdates: {}, onQuit: {}
+        )
+    case .failure(let error):
+        Text(verbatim: error.localizedDescription)
     }
 }
 #endif

@@ -51,7 +51,7 @@ SnapOCR runs in the App Sandbox and keeps its data in its sandbox container:
 
 SnapOCR itself never transmits this data. See [Clipboard](#clipboard) for how copied text can leave the app.
 
-The encryption key is stored separately in the macOS Keychain. Keep it when restoring or transferring the database. Losing the key makes encrypted history unreadable. If the history store or key cannot be opened at startup, SnapOCR warns you and keeps new history in memory until you quit. Restore access and restart to retry.
+The encryption key is stored separately in the macOS Keychain. Keep it when restoring or transferring the database. Losing the key makes encrypted history unreadable. If the history store or key cannot be opened at startup, SnapOCR warns you and keeps new history in memory until you quit. If in-memory storage also fails, SnapOCR warns you that new captures will not be saved. You can still recognize and copy text. Restore access and restart to retry.
 
 SnapOCR encrypts existing sandbox entries when it first opens the old store successfully. Migration and deletion cannot guarantee removal of previous plaintext from SQLite journals, unused disk space or backups. Search runs on decrypted text in memory.
 

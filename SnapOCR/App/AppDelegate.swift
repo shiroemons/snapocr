@@ -19,7 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let permissionService: PermissionService
     private let hotkeyService: any HotkeyServiceProtocol
     private let toast: ToastWindow
-    private let loadHistory: () throws -> HistoryService
+    private let loadHistory: (ModelConfiguration) throws -> HistoryService
     private let defaults: UserDefaults
     private(set) lazy var settingsService = SettingsService(userDefaults: defaults)
     let loginItemService = LoginItemService()
@@ -32,10 +32,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             defaults: .standard,
             permissionService: PermissionService(),
             hotkeyService: HotkeyService(),
-            isTestHost: ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
-        ) {
-            try HistoryService(modelContainer: ModelContainer(for: CaptureRecord.self))
-        }
+            isTestHost: ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil,
+            loadHistory: HistoryService.init(configuration:)
+        )
     }
 
     init(
@@ -44,7 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotkeyService: any HotkeyServiceProtocol,
         toast: ToastWindow = .shared,
         isTestHost: Bool = false,
-        loadHistory: @escaping () throws -> HistoryService
+        loadHistory: @escaping (ModelConfiguration) throws -> HistoryService
     ) {
         self.defaults = defaults
         self.permissionService = permissionService
@@ -55,26 +54,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         super.init()
     }
 
-    private func makeHistoryService() -> HistoryService {
+    private func makeHistoryService() -> HistoryService? {
         if !isTestHost {
             do {
-                return try loadHistory()
+                return try loadHistory(ModelConfiguration())
             } catch {
                 Self.logger.error("History unavailable: \(error.localizedDescription, privacy: .private)")
                 isHistoryPersistent = false
             }
         }
         do {
-            let config = ModelConfiguration(isStoredInMemoryOnly: true)
-            return try HistoryService(modelContainer: ModelContainer(for: CaptureRecord.self, configurations: config))
+            return try loadHistory(ModelConfiguration(isStoredInMemoryOnly: true))
         } catch {
-            Self.logger.critical(
-                "In-memory ModelContainer creation failed: \(error.localizedDescription)"
-            )
-            // This path is not reachable in practice: an in-memory store with no
-            // migration or file I/O cannot fail. If it somehow does, the process
-            // cannot run without a persistence layer, so we surface a clear message.
-            preconditionFailure("In-memory ModelContainer creation failed: \(error.localizedDescription)")
+            Self.logger.error("In-memory history unavailable: \(error.localizedDescription, privacy: .private)")
+            return nil
         }
     }
     private lazy var viewModel = AppViewModel(
@@ -123,6 +116,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func reportHistoryStoreFailureIfNeeded() {
         guard !isHistoryPersistent else { return }
+        guard historyService != nil else {
+            toast.showError(message: String(
+                localized: "History is unavailable. New captures will not be saved.",
+                bundle: settingsService.localizationBundle,
+                comment: "Error when neither persistent nor in-memory history can be opened"
+            ))
+            return
+        }
         toast.showError(message: String(
             localized: "History could not be loaded. New captures will be lost when you quit.",
             bundle: settingsService.localizationBundle,
@@ -201,6 +202,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - History Window
 
     func showHistoryWindow() {
+        guard let historyService else { return }
         if let existing = historyWindow {
             existing.bringToFront()
             return

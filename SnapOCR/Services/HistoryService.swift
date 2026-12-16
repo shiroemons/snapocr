@@ -38,6 +38,10 @@ final class HistoryService {
 
     private(set) var recentRecords: [CaptureRecord] = []
 
+    convenience init(configuration: ModelConfiguration) throws {
+        try self.init(modelContainer: ModelContainer(for: CaptureRecord.self, configurations: configuration))
+    }
+
     init(
         modelContainer: ModelContainer,
         keyProvider: @MainActor (Bool) throws -> SymmetricKey = HistoryKey().load,
