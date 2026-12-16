@@ -80,7 +80,7 @@ struct OCRSettingsView: View {
         .padding()
     }
 
-    private func languageBinding(for language: OCRLanguageDefinition) -> Binding<Bool> {
+    func languageBinding(for language: OCRLanguageDefinition) -> Binding<Bool> {
         Binding(
             get: { settingsService.ocrLanguages.contains(language.code) },
             set: { isOn in

@@ -124,6 +124,37 @@ struct ViewLayoutTests {
         }
     }
 
+    @Test func languageTogglesProtectTheLastLanguageAndDoNotAddDuplicates() throws {
+        let view = OCRSettingsView(settingsService: settings)
+        let english = try #require(OCRLanguageDefinition.allLanguages.first { $0.code == "en" })
+        let japanese = try #require(OCRLanguageDefinition.allLanguages.first { $0.code == "ja" })
+        let englishToggle = view.languageBinding(for: english)
+        let japaneseToggle = view.languageBinding(for: japanese)
+        englishToggle.wrappedValue = false
+        #expect(!englishToggle.wrappedValue)
+        japaneseToggle.wrappedValue = false
+        #expect(japaneseToggle.wrappedValue)
+        #expect(settings.ocrLanguages == ["ja"])
+        englishToggle.wrappedValue = true
+        englishToggle.wrappedValue = true
+        #expect(settings.ocrLanguages == ["ja", "en"])
+    }
+
+    @Test func grantedRecordingDeniedNotificationsAndLastUpdateFitSettings() {
+        let granted = PermissionService { true }
+        granted.checkPermission()
+        let login = LoginItemService(appService: MockLoginItemRegistering(status: .enabled))
+        expectFits(GeneralSettingsView(
+            permissionService: granted, settingsService: settings, loginItemService: login, onShowOnboarding: {}
+        ))
+        expectFits(NotificationSettingsView(settingsService: settings, isAuthorizationDenied: true))
+        let updates = UpdateService()
+        expectFits(UpdateSettingsView(settingsService: settings, updater: updates.updater, lastUpdateCheckDate: .now))
+        for name in NotificationSettingsView.availableSounds {
+            #expect(NSSound(named: NSSound.Name(name)) != nil, "利用できない通知音 \(name)")
+        }
+    }
+
     @Test func filteredDeletionKeepsHiddenSelectionsAndNeverCopiesWhileEditing() throws {
         let history = try HistoryService(modelContainer: makeInMemoryModelContainer())
         for text in ["Apple", "Orange", "Apple pie"] {
