@@ -217,10 +217,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: - Status Item Icon
 
-    func makeStatusItemIcon() -> NSImage? {
+    func makeStatusItemIcon(symbolName: String = "text.viewfinder") -> NSImage? {
         if permissionService.isScreenCapturePermitted {
             return NSImage(
-                systemSymbolName: "text.viewfinder",
+                systemSymbolName: symbolName,
                 accessibilityDescription: String(
                     localized: "SnapOCR",
                     bundle: settingsService.localizationBundle,
@@ -228,11 +228,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 )
             )
         }
-        return makeWarningBadgedIcon()
+        return makeWarningBadgedIcon(symbolName: symbolName)
     }
 
-    private func makeWarningBadgedIcon() -> NSImage? {
-        guard let size = NSImage(systemSymbolName: "text.viewfinder", accessibilityDescription: nil)?.size else {
+    private func makeWarningBadgedIcon(symbolName: String) -> NSImage? {
+        guard let size = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil)?.size else {
             return nil
         }
 
@@ -240,7 +240,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let composited = NSImage(size: size, flipped: false) { @Sendable rect in
             // テンプレート画像を非テンプレート画像へ描くと黒のままになり、暗いメニューバーで見えない
             let configuration = NSImage.SymbolConfiguration(paletteColors: [.labelColor])
-            NSImage(systemSymbolName: "text.viewfinder", accessibilityDescription: nil)?
+            NSImage(systemSymbolName: symbolName, accessibilityDescription: nil)?
                 .withSymbolConfiguration(configuration)?
                 .draw(in: rect)
 

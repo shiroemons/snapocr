@@ -21,11 +21,12 @@ struct MenuBarFooterView: View {
 
     @State private var hoveredButton: FooterButton?
 
-    // Version strings are technical identifiers and are intentionally not localized.
-    private static let versionString: String = {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–"
+    private static let versionString = versionLabel(in: .main)
+
+    static func versionLabel(in bundle: Bundle) -> String {
+        let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–"
         return "v\(version)"
-    }()
+    }
 
     var body: some View {
         HStack(spacing: 12) {

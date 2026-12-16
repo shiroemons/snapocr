@@ -9,6 +9,10 @@ import os
 extension Logger {
     /// Debug と Release でバンドル ID が異なるので、サブシステムはバンドル ID から決める。
     nonisolated init(category: String) {
-        self.init(subsystem: Bundle.main.bundleIdentifier ?? "com.shiroemons.snapocr", category: category)
+        self.init(subsystem: Self.subsystem(for: .main), category: category)
+    }
+
+    nonisolated static func subsystem(for bundle: Bundle) -> String {
+        bundle.bundleIdentifier ?? "com.shiroemons.snapocr"
     }
 }
