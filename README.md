@@ -6,24 +6,32 @@
 
 <p align="center">
   <a href="https://github.com/shiroemons/snapocr/releases/latest"><img src="https://img.shields.io/github/v/release/shiroemons/snapocr?style=flat-square" alt="Latest Release"></a>
+  <a href="https://github.com/shiroemons/snapocr/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/shiroemons/snapocr/ci.yml?branch=main&amp;style=flat-square" alt="CI on main"></a>
   <a href="https://github.com/shiroemons/snapocr/blob/main/LICENSE"><img src="https://img.shields.io/github/license/shiroemons/snapocr?style=flat-square" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/platform-macOS%2026%2B-blue?style=flat-square" alt="macOS 26+">
   <img src="https://img.shields.io/badge/swift-6-orange?style=flat-square" alt="Swift 6">
 </p>
 
-SnapOCR is a lightweight macOS menu bar app that captures any text on your screen and copies it to your clipboard. Press a global hotkey, select a region, and the recognized text is instantly ready to paste.
+SnapOCR copies text from images, videos and other places where you can't select it. Press `⌃⇧O`, drag over the text and paste with `⌘V`.
 
 ## Features
 
-- **Global Hotkey** — Press `⌃⇧O` from anywhere to start capturing
-- **Rectangle Selection** — Select any region on screen, just like a screenshot
-- **Instant OCR** — Powered by Apple VisionKit (ImageAnalyzer), runs entirely on-device
-- **Vertical Text Support** — Handles Japanese vertical writing (縦書き) natively
-- **Clipboard Copy** — Recognized text is copied to clipboard automatically
-- **Capture History** — Search, re-copy and delete OCR results. History is on by default and keeps the latest 100 entries
-- **No Image Saved** — Captured images are processed in memory only, never written to disk
-- **Privacy** — OCR runs on-device. Network access is used for update checks and downloads
-- **Bilingual UI** — Japanese and English
+- **On-device OCR** — Apple VisionKit recognizes text, including vertical Japanese (縦書き). SnapOCR processes images in memory and never saves them to disk.
+- **Language settings** — Choose from 30 recognition options in **Settings → OCR**. Japanese and English are enabled by default. The app interface is available in both languages.
+- **Encrypted history** — Re-copy any of the five most recent captures from the menu bar, or search and delete entries in **Show All History**.
+- **Optional privacy controls** — Require authentication to view history, bind the encryption key to this Mac or clear copied text after 60 seconds.
+- **Signed updates** — Check for updates from the menu bar or configure automatic updates in **Settings → Updates**.
+
+## Requirements
+
+- macOS 26.0 (Tahoe) or later
+- Apple silicon (arm64)
+
+## Upgrading to 1.2.0
+
+**Back up your [history store and macOS Keychain](PRIVACY.md#data-storage) together before upgrading.** SnapOCR encrypts existing history from 1.1.x the first time it successfully opens the store. Older versions cannot read the encrypted entries. History from [1.0.0 and earlier](PRIVACY.md#versions-100-and-earlier) is not imported automatically.
+
+To update an existing installation, choose **Check for Updates** in the SnapOCR menu.
 
 ## Install
 
@@ -38,11 +46,6 @@ brew install --cask snapocr
 
 Download the latest `.dmg` from [Releases](https://github.com/shiroemons/snapocr/releases/latest), open it, and drag SnapOCR to your Applications folder.
 
-## Requirements
-
-- macOS 26.0 (Tahoe) or later
-- Apple Silicon (arm64)
-
 ## Usage
 
 1. Launch SnapOCR — it appears in your menu bar
@@ -53,13 +56,17 @@ Download the latest `.dmg` from [Releases](https://github.com/shiroemons/snapocr
 
 Press Escape to cancel selection. In Settings you can change the shortcut, recognition languages, notifications and history limit.
 
-SnapOCR encrypts saved OCR text with a key in the macOS Keychain. Existing sandbox history is migrated on first successful open. Back up the store and Keychain together before upgrading. Older versions cannot read encrypted entries. For sensitive text, turn off **Save OCR History** and choose whether to delete existing records. Notification previews are off by default. Screen Toast is a separate option that displays recognized text when enabled. See the [privacy policy](PRIVACY.md) for clipboard and storage details.
+## History and privacy
+
+By default, SnapOCR saves the last 100 results and encrypts the text with a key stored in the macOS Keychain. Timestamps and language codes remain readable. To stop saving new results, turn off **Settings → History → Save OCR History** and choose whether to keep or delete existing entries.
 
 The following protections are optional.
 
-- **General → Clear copied text after 60 seconds** clears SnapOCR's last copy while the app is running, provided nothing else has been copied since.
+- **General → Clear copied text after 60 seconds** clears the last OCR result or copy from history if SnapOCR is still running and the clipboard hasn't changed. It cannot erase copies held by other apps or devices.
 - **History → Require authentication to view history** hides recent captures and asks for macOS authentication before opening the list. Closing the window locks it again.
 - **History → Rotate Key…** re-encrypts the entire history after authentication. Choose **Keychain** for a transferable key or **This Mac only (Secure Enclave)** to bind it to the current Mac. Before moving to another Mac, rotate back to **Keychain** on the original Mac and make a new backup. A device-bound backup cannot be restored on a different Mac.
+
+The history lock doesn't hide text in notifications or on-screen messages. Notification previews and **Screen Toast** are both off by default. See the [privacy policy](PRIVACY.md) for details about the clipboard, backups and network access.
 
 ## Tech Stack
 
@@ -71,10 +78,10 @@ The following protections are optional.
 | OCR | Apple VisionKit (ImageAnalyzer) |
 | Screen Capture | ScreenCaptureKit |
 | Global Hotkey | Carbon API (RegisterEventHotKey) |
-| Data | SwiftData |
+| History | SwiftData, CryptoKit (AES-256-GCM), Keychain and optional Secure Enclave protection |
 | Auto-Update | Sparkle 2.11.0 (Swift Package Manager) |
 | Linters | SwiftLint, actionlint and ShellCheck |
-| Testing | Swift Testing |
+| Testing | Swift Testing and XCTest performance metrics |
 | CI/CD | GitHub Actions |
 
 ## Development
@@ -102,7 +109,9 @@ Build and run with `⌘R` in Xcode. Debug builds use the name **SnapOCR Dev** an
 results="$(mktemp -d)/TestResults.xcresult"
 xcodebuild test -scheme SnapOCR -destination 'platform=macOS' \
   -disableAutomaticPackageResolution -enableCodeCoverage YES \
+  -parallel-testing-enabled YES \
   -resultBundlePath "$results" CODE_SIGNING_ALLOWED=NO
+xcrun xcresulttool get test-results summary --path "$results"
 xcrun xccov view --report --only-targets "$results"
 bash scripts/check-coverage.sh "$results"
 ```
