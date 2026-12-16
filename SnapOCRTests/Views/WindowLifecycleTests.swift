@@ -5,7 +5,7 @@ import Testing
 @Suite("Window lifecycle")
 @MainActor
 struct WindowLifecycleTests {
-    private let settings = SettingsService(userDefaults: TestUserDefaults())
+    private let settings = SettingsService(userDefaults: TestUserDefaults.make())
     private let permission = PermissionService(preflight: { false })
 
     @Test func windowsFollowLanguageAndReleaseContentWhenClosed() async throws {
@@ -37,7 +37,7 @@ struct WindowLifecycleTests {
     }
 
     @Test func openingMenuRefreshesPermissionsAndAccessibleIcon() throws {
-        let delegate = AppDelegate(defaults: TestUserDefaults(), permissionService: PermissionService { true })
+        let delegate = AppDelegate(defaults: TestUserDefaults.make(), permissionService: PermissionService { true })
         delegate.settingsService.appLanguage = .japanese
         let warning = try #require(delegate.makeStatusItemIcon())
         #expect(warning.accessibilityDescription == "SnapOCR: 画面収録の権限が必要です")

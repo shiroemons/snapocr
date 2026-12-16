@@ -10,10 +10,11 @@ import Testing
 final class TestUserDefaults: UserDefaults, @unchecked Sendable {
     private var values: [String: Any] = [:]
 
-    /// `UserDefaults.init()` はサブクラスに継承されない。スイート名が nil なら初期化は失敗しない。
-    init() {
-        // swiftlint:disable:next force_unwrapping
-        super.init(suiteName: nil)!
+    static func make() -> TestUserDefaults {
+        guard let defaults = TestUserDefaults(suiteName: nil) else {
+            preconditionFailure("テスト用の設定を初期化できません")
+        }
+        return defaults
     }
 
     override func object(forKey defaultName: String) -> Any? {

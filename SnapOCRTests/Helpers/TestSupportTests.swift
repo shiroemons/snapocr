@@ -13,7 +13,7 @@ struct TestSupportTests {
 
     /// `SettingsService` が使う型付きの読み書きが、実物の UserDefaults と同じ結果になることを確かめる。
     @Test func testUserDefaultsRoundTripsTypedValues() {
-        let defaults = TestUserDefaults()
+        let defaults = TestUserDefaults.make()
 
         defaults.set("value", forKey: "string")
         defaults.set(42, forKey: "int")
@@ -30,8 +30,8 @@ struct TestSupportTests {
     /// 値がプロセスの外に漏れず、インスタンスごとに独立していることを確かめる。
     @Test func testUserDefaultsAreIsolatedFromStandardDefaults() {
         let key = "com.shiroemons.snapocr.tests.\(UUID().uuidString)"
-        let first = TestUserDefaults()
-        let second = TestUserDefaults()
+        let first = TestUserDefaults.make()
+        let second = TestUserDefaults.make()
 
         first.set("value", forKey: key)
 

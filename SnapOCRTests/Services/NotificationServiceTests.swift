@@ -12,7 +12,7 @@ struct NotificationServiceTests {
     }
 
     @Test func notificationAndSoundRespectIndependentSettings() throws {
-        let settings = SettingsService(userDefaults: TestUserDefaults())
+        let settings = SettingsService(userDefaults: TestUserDefaults.make())
         settings.appLanguage = .english
         var requests: [UNNotificationRequest] = []
         var sounds: [String] = []
@@ -35,7 +35,7 @@ struct NotificationServiceTests {
     }
 
     @Test func toastReplacesErrorAndAnnouncesOnlyTitle() async throws {
-        let settings = SettingsService(userDefaults: TestUserDefaults())
+        let settings = SettingsService(userDefaults: TestUserDefaults.make())
         settings.appLanguage = .english
         settings.isNotificationCenterEnabled = false
         settings.isCompletionSoundEnabled = false

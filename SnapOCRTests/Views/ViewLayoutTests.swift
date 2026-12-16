@@ -8,7 +8,7 @@ import Testing
 @Suite("View Layout Tests")
 @MainActor
 struct ViewLayoutTests {
-    private let settings = SettingsService(userDefaults: TestUserDefaults())
+    private let settings = SettingsService(userDefaults: TestUserDefaults.make())
     private let permission = PermissionService(preflight: { false })
 
     @Test func disabledHistoryKeepsTheSameMenuRegardlessOfStoredText() throws {
