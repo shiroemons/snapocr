@@ -99,7 +99,7 @@ xcodebuild test -scheme SnapOCR -destination 'platform=macOS' \
 xcrun xccov view --report --only-targets "$results"
 ```
 
-Track line coverage on the app target separately from the test bundle. The goal is 100%. The tests run VisionKit on generated text, migrate a temporary SQLite store and simulate selection events. Live screen capture and signed updates require separate validation.
+Track line coverage on the app target separately from the test bundle. The goal is 100%. The tests run VisionKit on generated text, migrate a temporary SQLite store and simulate selection events. The ScreenCaptureKit test captures only its own temporary window and requires a graphical session. Capturing other apps and installing signed updates require separate validation.
 
 To inspect the time and memory measurements for opening and searching 500 encrypted in-memory records, run `xcrun xcresulttool get test-results metrics --path "$results"`.
 

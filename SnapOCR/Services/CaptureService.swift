@@ -24,6 +24,7 @@ struct CaptureService: CaptureServiceProtocol {
             throw CaptureError.invalidRegion
         }
 
+        try Task.checkCancellation()
         let content = try await SCShareableContent.current
         guard let display = content.displays.first(where: { $0.displayID == displayID }) else {
             throw CaptureError.noDisplay
@@ -32,11 +33,15 @@ struct CaptureService: CaptureServiceProtocol {
         // オーバーレイが消え切る前のキャプチャや、表示中のトーストの写り込みを防ぐ。
         // 履歴や設定など通常のレベルのウィンドウは除外しない。除外すると見えていない背後の文字を認識してしまう
         let processID = ProcessInfo.processInfo.processIdentifier
-        let ownFloatingWindows = content.windows.filter {
-            $0.owningApplication?.processID == processID && $0.windowLayer != NSWindow.Level.normal.rawValue
+        let ownFloatingWindows = content.windows.filter { window in
+            window.owningApplication?.processID == processID && window.windowLayer != NSWindow.Level.normal.rawValue
         }
         let filter = SCContentFilter(display: display, excludingWindows: ownFloatingWindows)
+        return try await Self.captureImage(filter: filter, geometry: geometry)
+    }
 
+    static func captureImage(filter: SCContentFilter, geometry: Geometry) async throws -> CGImage {
+        try Task.checkCancellation()
         // 画面全体を撮ってから切り抜くと、切り抜いた画像が元の全画面バッファを保持し続ける
         let configuration = SCStreamConfiguration()
         configuration.sourceRect = geometry.sourceRect
