@@ -140,9 +140,7 @@ struct RecentCapturesView: View {
     // MARK: - Show All
 
     private var showAllButton: some View {
-        Button {
-            onShowHistory()
-        } label: {
+        Button(action: onShowHistory) {
             Text(
                 String(localized: "Show All History...", bundle: bundle, comment: "Button to open full history window")
             )
