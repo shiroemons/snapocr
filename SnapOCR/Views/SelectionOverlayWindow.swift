@@ -101,7 +101,9 @@ final class SelectionOverlayWindow: NSWindow {
 
 extension SelectionOverlayWindow {
     @MainActor
-    static func selectRegion() async -> SelectionResult? {
+    static func selectRegion(
+        present: @MainActor (SelectionOverlayWindow) -> Void = { $0.show() }
+    ) async -> SelectionResult? {
         guard !Task.isCancelled else { return nil }
         let mouseLocation = NSEvent.mouseLocation
         // CGRect.contains は上端の maxY を含まないが、AppKit のマウス座標は画面の上端で maxY になる
@@ -135,7 +137,7 @@ extension SelectionOverlayWindow {
                 if Task.isCancelled {
                     window.overlayView.onSelectionCancelled?()
                 } else {
-                    window.show()
+                    present(window)
                 }
             }
         } onCancel: {
