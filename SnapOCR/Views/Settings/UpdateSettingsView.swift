@@ -17,6 +17,12 @@ struct UpdateSettingsView: View {
     @State private var allowsAutomaticUpdates = false
     @State private var lastUpdateCheckDate: Date?
 
+    init(settingsService: SettingsService, updater: SPUUpdater, lastUpdateCheckDate: Date? = nil) {
+        self.settingsService = settingsService
+        self.updater = updater
+        _lastUpdateCheckDate = State(initialValue: lastUpdateCheckDate)
+    }
+
     private var bundle: Bundle { settingsService.localizationBundle }
 
     var body: some View {

@@ -11,10 +11,15 @@ import SwiftUI
 struct NotificationSettingsView: View {
     @Bindable var settingsService: SettingsService
 
-    @State private var isAuthorizationDenied = false
+    @State private var isAuthorizationDenied: Bool
+
+    init(settingsService: SettingsService, isAuthorizationDenied: Bool = false) {
+        self.settingsService = settingsService
+        _isAuthorizationDenied = State(initialValue: isAuthorizationDenied)
+    }
 
     private var bundle: Bundle { settingsService.localizationBundle }
-    private let availableSounds = [
+    static let availableSounds = [
         "Basso", "Blow", "Bottle", "Frog", "Funk",
         "Glass", "Hero", "Morse", "Ping", "Pop",
         "Purr", "Sosumi", "Submarine", "Tink"
@@ -107,13 +112,14 @@ struct NotificationSettingsView: View {
                 comment: "Shown when the OS denies notifications for the app"
             ))
             Spacer()
-            Button(String(
-                localized: "Open System Settings",
-                bundle: bundle,
-                comment: "Button to open the notification page in System Settings"
-            )) {
-                openNotificationSettings()
-            }
+            Button(
+                String(
+                    localized: "Open System Settings",
+                    bundle: bundle,
+                    comment: "Button to open the notification page in System Settings"
+                ),
+                action: openNotificationSettings
+            )
         }
     }
 
@@ -137,7 +143,7 @@ struct NotificationSettingsView: View {
                     String(localized: "Sound", bundle: bundle, comment: "Sound picker label"),
                     selection: $settingsService.completionSoundName
                 ) {
-                    ForEach(availableSounds, id: \.self) { sound in
+                    ForEach(Self.availableSounds, id: \.self) { sound in
                         Text(sound).tag(sound)
                     }
                 }

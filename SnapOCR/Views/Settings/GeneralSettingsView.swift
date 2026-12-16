@@ -44,13 +44,14 @@ struct GeneralSettingsView: View {
                     )
                     Spacer()
                     if !permissionService.isScreenCapturePermitted {
-                        Button(String(
-                            localized: "Open System Settings",
-                            bundle: bundle,
-                            comment: "Button to open System Settings for screen recording permission"
-                        )) {
-                            permissionService.openSystemSettings()
-                        }
+                        Button(
+                            String(
+                                localized: "Open System Settings",
+                                bundle: bundle,
+                                comment: "Button to open System Settings for screen recording permission"
+                            ),
+                            action: permissionService.openSystemSettings
+                        )
                         .accessibilityHint(String(
                             localized: "Open System Settings to grant screen recording permission",
                             bundle: bundle,
@@ -96,13 +97,14 @@ struct GeneralSettingsView: View {
                             comment: "Shown when the login item needs approval in System Settings"
                         ))
                         Spacer()
-                        Button(String(
-                            localized: "Open System Settings",
-                            bundle: bundle,
-                            comment: "Button to open System Settings for approving the login item"
-                        )) {
-                            loginItemService.openSystemSettings()
-                        }
+                        Button(
+                            String(
+                                localized: "Open System Settings",
+                                bundle: bundle,
+                                comment: "Button to open System Settings for approving the login item"
+                            ),
+                            action: loginItemService.openSystemSettings
+                        )
                     }
                 }
                 Picker(
